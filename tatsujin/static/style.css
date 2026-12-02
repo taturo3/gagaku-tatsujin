@@ -207,6 +207,7 @@ dialog::backdrop { background: rgba(43, 38, 34, 0.35); }
 
 /* ---------------------------------------------------------------- 各自の端末(/)と筐体(/cabinet)で出し分ける */
 body.personal .cabinet-only { display: none !important; }
+body.personal #link { display: none; }   /* 各自の端末では、入力・音の出力先の表示はいらない */
 body:not(.personal) .personal-only { display: none !important; }
 /* 画面に触れて演奏するので、触ったときにページが動いたり拡大したりしないようにする */
 body.personal canvas { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }

@@ -533,6 +533,13 @@ function drawMeter() {
     ctx.fillText(PERSONAL ? `メーターに触れている間(か Space を押している間)だけ${instName()}が鳴ります`
       : S.link.sim ? `Space を押している間だけ${instName()}が鳴ります` : `握ると${instName()}が鳴ります`, cx, cy - rIn * 0.45);
   }
+  // 右上: いま吹いている楽器
+  ctx.textAlign = "right"; ctx.textBaseline = "alphabetic";
+  ctx.font = `bold 26px ${FONT_FU}`; ctx.fillStyle = COL.ink;
+  ctx.fillText(instName(), w - 16, 36);
+  const nameW = ctx.measureText(instName()).width;
+  ctx.font = `13px ${FONT}`; ctx.fillStyle = COL.muted;
+  ctx.fillText(S.instrument && S.instrument.key === "sho" ? "合竹を選んで吹く" : "譜字を選んで吹く", w - 24 - nameW, 33);
   // 上: 合っているか
   if (S.state === "playing" && sw) {
     ctx.textAlign = "left"; ctx.font = `bold 16px ${FONT}`;
@@ -562,6 +569,12 @@ function drawLane(lane) {
   const r = Math.min(w * 0.3, 32);
   const cx = w / 2;
   const t = nowT();
+
+  // 上: 楽器の名前(落ちてくるノートはこの上を通る)
+  ctx.fillStyle = col;
+  ctx.font = `bold 22px ${FONT_FU}`;
+  ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
+  ctx.fillText("鞨鼓", cx, 34);
 
   // 落ちてくるノート
   if (chart && S.mode === "game" && t != null) {
@@ -614,7 +627,7 @@ function drawLane(lane) {
   ctx.fillStyle = col;
   ctx.font = `bold 15px ${FONT}`;
   ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
-  ctx.fillText(lane === "left" ? "左足" : "右足", cx, h - 12);
+  ctx.fillText(PERSONAL ? (lane === "left" ? "左(F)" : "右(J)") : (lane === "left" ? "左足" : "右足"), cx, h - 12);
 }
 
 function frame() {

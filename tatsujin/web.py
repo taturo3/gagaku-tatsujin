@@ -80,8 +80,8 @@ def make_server(game, host: str, port: int, store=None) -> ThreadingHTTPServer:
                       "/api/background.wav": "wav", "/api/voice.bin": "voice"}
             if path in assets and store is not None:
                 return self._asset(query, assets[path])
-            if path == "/favicon.ico":
-                return self._send(204, b"", "image/x-icon")
+            if path == "/favicon.ico":   # 古いブラウザ・ブックマーク用(画面は favicon.svg を指定している)
+                path = "/apple-touch-icon.png"
             if path == "/events":
                 return self._events()
             if path == "/api/state":
@@ -94,7 +94,8 @@ def make_server(game, host: str, port: int, store=None) -> ThreadingHTTPServer:
             if STATIC not in f.parents or not f.is_file():
                 return self._error("見つかりません", HTTPStatus.NOT_FOUND)
             # Windows の登録によっては .js が text/plain になり、ブラウザがモジュールとして読まないので決め打ちする
-            ctype = {".js": "text/javascript", ".css": "text/css", ".html": "text/html"}.get(
+            ctype = {".js": "text/javascript", ".css": "text/css", ".html": "text/html",
+                     ".svg": "image/svg+xml", ".png": "image/png"}.get(
                 f.suffix, mimetypes.guess_type(f.name)[0] or "application/octet-stream")
             if ctype.startswith("text/") or ctype.endswith("javascript"):
                 ctype += "; charset=utf-8"

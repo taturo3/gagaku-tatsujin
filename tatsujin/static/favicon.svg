@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- 鞨鼓(横置きの小さな太鼓)。胴・締め緒・房と、手前の鼓面 -->
+  <defs>
+    <linearGradient id="body" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7a3a1c"/>
+      <stop offset="0.5" stop-color="#a24f22"/>
+      <stop offset="1" stop-color="#5b2a14"/>
+    </linearGradient>
+    <radialGradient id="head" cx="0.42" cy="0.38" r="0.7">
+      <stop offset="0" stop-color="#ff9a4d"/>
+      <stop offset="1" stop-color="#e8551c"/>
+    </radialGradient>
+  </defs>
+  <!-- 胴 -->
+  <path d="M22 13 H54 Q60 13 60 32 Q60 51 54 51 H22 Z" fill="url(#body)" stroke="#3a1a0c" stroke-width="2"/>
+  <ellipse cx="55" cy="32" rx="5" ry="19" fill="#3a1a0c"/>
+  <!-- 締め緒 -->
+  <path d="M26 14 L40 50 M40 14 L26 50 M38 14 L52 50 M52 14 L38 50" stroke="#e9c48a" stroke-width="2.2" stroke-linecap="round"/>
+  <path d="M30 32 H50" stroke="#e9c48a" stroke-width="2.6" stroke-linecap="round"/>
+  <!-- 房 -->
+  <path d="M47 50 L49 56" stroke="#7d4bb3" stroke-width="2.2" stroke-linecap="round"/>
+  <path d="M46 55 Q49 54 52 55 L53 63 Q49 64.5 45 63 Z" fill="#e8b84a" stroke="#a87a1e" stroke-width="1"/>
+  <!-- 鼓面 -->
+  <circle cx="22" cy="32" r="20" fill="#f6ead0" stroke="#3a1a0c" stroke-width="2.4"/>
+  <g fill="#c8361d">
+    <path d="M22 13.5 l2 3.4 h-4 z"/>
+    <path d="M22 50.5 l2 -3.4 h-4 z"/>
+    <path d="M3.5 32 l3.4 -2 v4 z"/>
+    <path d="M40.5 32 l-3.4 -2 v4 z"/>
+    <path d="M8.9 18.9 l3.8 1 l-2.8 2.8 z"/>
+    <path d="M35.1 18.9 l-3.8 1 l2.8 2.8 z"/>
+    <path d="M8.9 45.1 l3.8 -1 l-2.8 -2.8 z"/>
+    <path d="M35.1 45.1 l-3.8 -1 l2.8 -2.8 z"/>
+  </g>
+  <circle cx="22" cy="32" r="13.5" fill="url(#head)"/>
+  <!-- 三つ巴を思わせる、ひかえめな渦 -->
+  <path d="M22 25 a7 7 0 1 1 -6.06 10.5" fill="none" stroke="#fff3e0" stroke-width="2.4" stroke-linecap="round" opacity="0.85"/>
+  <circle cx="22" cy="32" r="2.4" fill="#fff3e0" opacity="0.85"/>
+</svg>
