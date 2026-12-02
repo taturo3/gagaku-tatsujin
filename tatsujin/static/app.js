@@ -2,6 +2,7 @@
 //   /         各自の端末で演奏する。状態も音もこの端末の中だけ(engine.js)。何人が同時に開いても互いに影響しない
 //   /cabinet  筐体(センサー)で演奏する。サーバーから 30 回/秒 届く状態(/events)を描き、音は PC のスピーカーから
 import { LocalGame } from "./engine.js";
+import { FX } from "./fx.js";
 
 const PERSONAL = !location.pathname.startsWith("/cabinet");
 const engine = PERSONAL ? new LocalGame() : null;
@@ -32,6 +33,76 @@ const flashes = { left: 0, right: 0 };
 let prevFeet = { left: false, right: false };
 let needle = null;         // 針の角度(なめらかに動かす)
 let resultShownFor = null;
+
+// ---- 派手な演出(fx.js)
+const fx = new FX($("fx"), document.querySelector(".stage"), FONT_FU);
+let combo = 0, maxCombo = 0, comboAt = 0;   // 鞨鼓を続けて当てた数
+const FEVER = 20;                           // この数を越えるとフィーバー
+let prevState = null, prevMatching = false;
+const scoreGeom = { nowX: 0, rows: null };  // 楽譜の「いま」の線の位置(火花を出す場所)
+
+const rectOf = (id) => $(id).getBoundingClientRect();
+function lanePoint(lane) {   // 足のレーンの判定の枠の真ん中(画面の座標)
+  const r = rectOf("lane-" + lane);
+  return [r.left + r.width / 2, r.top + r.height * 0.84];
+}
+function needleTip() {       // メーターの針の先(画面の座標)
+  if (needle == null) return null;
+  const r = rectOf("meter"), a = Math.PI + (Math.max(0, Math.min(180, needle)) / 180) * Math.PI;
+  return [r.left + meterGeom.cx + Math.cos(a) * meterGeom.R, r.top + meterGeom.cy + Math.sin(a) * meterGeom.R];
+}
+function meterTop() {
+  const r = rectOf("meter");
+  return [r.left + r.width / 2, r.top + r.height * 0.22];
+}
+const fever = () => combo >= FEVER && S && (S.state === "playing" || S.state === "countin");
+
+// 鞨鼓の判定が1つ届いた
+function onJudgment(j) {
+  const [x, y] = lanePoint(j.lane);
+  const col = j.lane === "left" ? COL.left : COL.right;
+  if (j.grade === "優" || j.grade === "良") {
+    const great = j.grade === "優";
+    combo++; comboAt = performance.now(); maxCombo = Math.max(maxCombo, combo);
+    fx.burst(x, y, { n: great ? 46 : 26, colors: great ? [COL.gold, col, "#fff3b0"] : [COL.ok, col], speed: great ? 620 : 420 });
+    fx.ring(x, y, { color: great ? COL.gold : COL.ok, r1: great ? 150 : 100, width: great ? 12 : 8 });
+    if (great) fx.ring(x, y, { color: col, r0: 10, r1: 90, width: 6, life: 0.35 });
+    fx.pop(x, y - 90, j.grade, { color: great ? COL.gold : COL.ok, size: great ? 76 : 60 });
+    fx.shake(great ? 7 : 4, 0.2);
+    if (scoreGeom.rows) {   // 楽譜の「いま」の線にも火花
+      const r = rectOf("score"), row = scoreGeom.rows[j.lane];
+      fx.burst(r.left + scoreGeom.nowX, r.top + (row[0] + row[1]) / 2, { n: 14, colors: [col, COL.gold], speed: 300, size: 4 });
+    }
+    if (combo % 10 === 0) {
+      // 演奏中なので、譜面と落ちてくるノートを隠さないよう、メーターの中だけに短く出す
+      fx.banner(`${combo} コンボ！`, { sub: combo === FEVER ? "フィーバー突入！" : combo > FEVER ? "フィーバー中！" : "その調子！",
+                                       color: combo >= FEVER ? "#ff7a3d" : COL.gold, area: rectOf("meter"), y: 0.5, life: 1.1 });
+      fx.confetti(combo >= FEVER ? 90 : 45);
+      fx.flash(COL.gold, 0.22, 0.3);
+    }
+  } else if (j.grade === "不可") {
+    fx.pop(x, y - 80, "不可", { color: "#9a9184", size: 54, wobble: true });
+    fx.shake(3, 0.18);
+    if (combo >= 10) {
+      const [mx, my] = meterTop();
+      fx.pop(mx, my, `${combo} コンボで途切れた…`, { color: "#9a9184", size: 30, life: 1.2 });
+    }
+    combo = 0;
+  }
+}
+
+// 拍(楽譜の小節線を 4 等分)に合わせて脈打つ強さ 0〜1
+function beatPulse(t) {
+  if (!chart || t == null) return 0;
+  if (t < 0) return Math.exp(-(1 - ((-t) % 1)) * 5);   // カウントインは 1 秒ごと
+  const bars = chart.bars;
+  if (!bars.length || t < bars[0]) return 0;
+  let i = 0;
+  while (i + 1 < bars.length && bars[i + 1] <= t) i++;
+  const len = ((i + 1 < bars.length ? bars[i + 1] : chart.length) - bars[i]) / 4;
+  const since = t - bars[i], ph = (since % len) / len;
+  return (since < len ? 1 : 0.6) * Math.exp(-ph * 5);
+}
 
 // ================================================================ サーバーとのやりとり
 async function post(path, body = {}) {
@@ -192,22 +263,51 @@ function onState() {
   // 判定
   const js = S.judgments || [];
   const maxSeq = js.length ? js[js.length - 1].seq : 0;
-  if (maxSeq < lastSeq) { grades = new Map(); lastSeq = 0; }
+  if (maxSeq < lastSeq) { grades = new Map(); lastSeq = 0; combo = 0; maxCombo = 0; }
   for (const j of js) {
     if (j.seq <= lastSeq) continue;
     if (j.id != null) grades.set(j.id, j.grade);
     if (primed) {
-      if (j.grade !== "空") effects.push({ lane: j.lane, text: j.grade, color: GRADE_COL[j.grade], born: performance.now() });
+      if (j.grade !== "空" && !fx.enabled) effects.push({ lane: j.lane, text: j.grade, color: GRADE_COL[j.grade], born: performance.now() });
       if (j.grade !== "不可") flashes[j.lane] = performance.now();
+      onJudgment(j);
     }
   }
   lastSeq = Math.max(lastSeq, maxSeq);
   primed = true;
   if (st === "countin" && S.t != null && S.t < -2.5 && grades.size) grades = new Map();
   for (const lane of ["left", "right"]) {
-    if (inp.feet[lane] && !prevFeet[lane]) flashes[lane] = performance.now();
+    if (inp.feet[lane] && !prevFeet[lane]) {   // 叩いた: 枠から小さな火花と波紋
+      flashes[lane] = performance.now();
+      const [x, y] = lanePoint(lane);
+      const col = lane === "left" ? COL.left : COL.right;
+      fx.burst(x, y, { n: 12, colors: [col, "#ffffff"], speed: 260, size: 4, life: 0.4 });
+      fx.ring(x, y, { color: col, r0: 24, r1: 70, width: 5, life: 0.3 });
+    }
   }
   prevFeet = { ...inp.feet };
+
+  // 演奏の始まり・吹く楽器が合った瞬間
+  if (prevState === "countin" && st === "playing") {
+    fx.banner("始め！", { sub: `${S.song ? S.song.title : ""} ・ ${instName()}と鞨鼓`, color: COL.shu, life: 1.3 });
+    fx.flash("#ffffff", 0.5, 0.35);
+    fx.confetti(40);
+  } else if (prevState !== null && prevState !== "free" && st === "free") {
+    fx.banner("自由演奏", { sub: "好きなように鳴らしてください", color: COL.gold, life: 1.3 });
+  }
+  if (st === "countin" && prevState !== "countin") { combo = 0; maxCombo = 0; }
+  if (st === "playing" && S.matching && !prevMatching && S.target && S.t != null) {
+    const tip = needleTip(), [mx, my] = meterTop();
+    const onTime = S.t - S.target.start <= 0.3;
+    fx.pop(mx, my, onTime ? "ぴったり！" : "合った！", { color: onTime ? COL.ok : "#6fae84", size: onTime ? 52 : 36, life: 0.7 });
+    if (tip) {
+      fx.burst(tip[0], tip[1], { n: onTime ? 30 : 14, colors: [COL.ok, COL.gold, "#ffffff"], speed: onTime ? 420 : 260 });
+      if (onTime) fx.ring(tip[0], tip[1], { color: COL.ok, r1: 120 });
+    }
+  }
+  prevMatching = !!S.matching;
+  prevState = st;
+  document.body.classList.toggle("fever", !!fever() && fx.enabled);
 
   // 重ねて出すもの
   $("loading").hidden = st !== "loading";
@@ -234,9 +334,29 @@ const unit = () => (S && S.instrument && S.instrument.key !== "sho" ? "音" : "�
 
 function fmt(v) { return v == null ? "—" : (Math.round(v * 10) / 10).toString(); }
 
+const RANKS = [[90, "極", "お見事！"], [70, "松", "すばらしい！"], [50, "竹", "よくできました"], [0, "梅", "もう一度挑戦！"]];
+
 function showResult(r) {
   resultShownFor = S.result;
-  $("r-points").textContent = r.points;
+  const [, rank, comment] = RANKS.find(([p]) => r.points >= p);
+  const stamp = $("r-rank");
+  stamp.textContent = rank;
+  stamp.classList.remove("show");
+  $("r-comment").textContent = comment;
+  $("r-combo").textContent = `${maxCombo}`;
+  const full = r.total > 0 && r.counts["不可"] === 0;
+  // 点数を 0 から数え上げてから、判子を押す
+  const t0 = performance.now(), dur = fx.enabled ? 1200 : 0;
+  const count = () => {
+    const x = dur ? Math.min(1, (performance.now() - t0) / dur) : 1;
+    $("r-points").textContent = Math.round(r.points * (1 - (1 - x) ** 3));
+    if (x < 1) { requestAnimationFrame(count); return; }
+    stamp.classList.add("show");
+    fx.flash(COL.gold, 0.3, 0.4);
+    fx.confetti(r.points >= 70 ? 220 : 110);
+    if (full) fx.banner("全打成功！", { sub: "鞨鼓をすべて当てました", color: COL.gold, life: 2.2, y: 0.12 });   // 結果のカードを隠さない上のほうに
+  };
+  count();
   $("r-match").textContent = `${Math.round(r.match * 100)}%(${r.match_time.toFixed(1)} / ${r.judged_time.toFixed(1)} 秒)`;
   $("r-hits").textContent = r.total ? `${r.hits} / ${r.total} 打(${Math.round(100 * r.hits / r.total)}%)` : "—";
   $("r-grades").textContent = `優 ${r.counts["優"]} ・ 良 ${r.counts["良"]} ・ 不可 ${r.counts["不可"]}`;
@@ -294,6 +414,8 @@ function drawScore() {
   const shoH = (bottom - top) * 0.46;
   const rowH = (bottom - top - shoH) / 2;
   const rows = { sho: [top, top + shoH], left: [top + shoH, top + shoH + rowH], right: [top + shoH + rowH, bottom] };
+  scoreGeom.nowX = nowX; scoreGeom.rows = rows;
+  const pulse = fx.enabled && (S.state === "playing" || S.state === "countin") ? beatPulse(t) : 0;
 
   // 段の背景と名前
   ctx.fillStyle = alpha(COL.left, 0.06);
@@ -349,6 +471,9 @@ function drawScore() {
     }
     roundRect(ctx, x0 + 1.5, rows.sho[0] + pad, Math.max(4, x1 - x0 - 3), shoH - 2 * pad, 8);
     ctx.fillStyle = cur ? alpha(S.matching ? COL.ok : COL.shu, 0.16) : past ? "#f4f1ea" : COL.sector;
+    if (cur && S.matching && fx.enabled) {   // 合っている間は、拍に合わせて光る
+      ctx.save(); ctx.shadowColor = COL.ok; ctx.shadowBlur = 14 + 22 * pulse; ctx.fill(); ctx.restore();
+    }
     ctx.fill();
     ctx.lineWidth = cur ? 2 : 1;
     ctx.strokeStyle = cur ? (S.matching ? COL.ok : COL.shu) : COL.line;
@@ -382,7 +507,12 @@ function drawScore() {
     ctx.fillText(n.sym === "片来" ? "片" : n.sym === "諸来" ? "諸" : n.sym, x, y + 1);
   }
   ctx.restore();
-  // いまの位置
+  // いまの位置(拍に合わせて光る)
+  if (pulse > 0.02) {
+    ctx.strokeStyle = alpha(COL.gold, 0.55 * pulse);
+    ctx.lineWidth = 2.5 + 16 * pulse;
+    ctx.beginPath(); ctx.moveTo(nowX, top); ctx.lineTo(nowX, bottom); ctx.stroke();
+  }
   ctx.strokeStyle = COL.shu;
   ctx.lineWidth = 2.5;
   ctx.beginPath(); ctx.moveTo(nowX, top - 4); ctx.lineTo(nowX, bottom + 4); ctx.stroke();
@@ -393,10 +523,20 @@ function drawScore() {
   if (S.state === "countin" && t < 0) {
     ctx.fillStyle = "rgba(255,255,255,0.7)";
     ctx.fillRect(labelW, 0, w - labelW, h);
+    // 数字が大きく飛び込んできて、少しずつ縮む
+    const frac = 1 - ((-t) % 1);                       // その数字になってからの割合 0〜1
+    const sc = fx.enabled ? (frac < 0.15 ? 2.2 - 1.2 * (frac / 0.15) : 1 - 0.15 * (frac - 0.15)) : 1;
+    ctx.save();
+    ctx.translate((labelW + w) / 2, h / 2);
+    ctx.scale(sc, sc);
+    ctx.globalAlpha = fx.enabled ? Math.min(1, 1.6 - frac) : 1;
+    ctx.font = `900 ${Math.min(h * 0.6, 120)}px ${FONT}`;
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.lineJoin = "round"; ctx.lineWidth = 14; ctx.strokeStyle = "#ffffff";
+    ctx.strokeText(String(Math.ceil(-t)), 0, 0);
     ctx.fillStyle = COL.shu;
-    ctx.font = `bold ${Math.min(h * 0.6, 120)}px ${FONT}`;
-    ctx.textAlign = "center";
-    ctx.fillText(String(Math.ceil(-t)), (labelW + w) / 2, h / 2);
+    ctx.fillText(String(Math.ceil(-t)), 0, 0);
+    ctx.restore();
   } else if (S.state === "ready") {
     ctx.fillStyle = "rgba(255,255,255,0.75)";
     ctx.fillRect(labelW, 0, w - labelW, h);
@@ -576,6 +716,24 @@ function drawLane(lane) {
   ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
   ctx.fillText("鞨鼓", cx, 34);
 
+  // コンボの数(当てるたびに弾む。フィーバー中は金色)
+  if (combo >= 3 && S.mode === "game") {
+    const age = (performance.now() - comboAt) / 1000;
+    const sc = 1 + 0.45 * Math.max(0, 1 - age / 0.18);
+    const size = Math.min(w * 0.42, 56);
+    ctx.save();
+    ctx.translate(cx, h * 0.3);
+    ctx.scale(sc, sc);
+    ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.lineJoin = "round";
+    ctx.font = `900 ${size}px ${FONT}`;
+    ctx.lineWidth = 8; ctx.strokeStyle = "#ffffff"; ctx.strokeText(String(combo), 0, 0);
+    ctx.fillStyle = fever() ? COL.gold : col; ctx.fillText(String(combo), 0, 0);
+    ctx.font = `bold 14px ${FONT}`;
+    ctx.fillStyle = fever() ? COL.gold : COL.muted;
+    ctx.fillText(fever() ? "コンボ・フィーバー" : "コンボ", 0, size * 0.66);
+    ctx.restore();
+  }
+
   // 落ちてくるノート
   if (chart && S.mode === "game" && t != null) {
     for (const n of chart.kakko) {
@@ -630,6 +788,22 @@ function drawLane(lane) {
   ctx.fillText(PERSONAL ? (lane === "left" ? "左(F)" : "右(J)") : (lane === "left" ? "左足" : "右足"), cx, h - 12);
 }
 
+function frameFx() {
+  const playing = S && (S.state === "playing" || S.state === "countin");
+  const pulse = playing && fx.enabled ? beatPulse(nowT()) : 0;
+  document.documentElement.style.setProperty("--beat", pulse.toFixed(3));
+  fx.petalRate = !S || !fx.enabled ? 0 : fever() ? 9 : playing ? 2.5 : S.state === "free" ? 1.2 : 0;
+  // 吹いている間は、針の先からきらきら(合っていれば緑と金で多めに)
+  if (S && S.sho_volume > 0 && S.state !== "result" && S.state !== "loading") {
+    const tip = needleTip();
+    if (tip) {
+      const n = S.matching ? 3 : 1;
+      for (let i = 0; i < n; i++) fx.sparkle(tip[0], tip[1], S.matching ? (i % 2 ? COL.gold : COL.ok) : COL.shu);
+    }
+  }
+  fx.draw();
+}
+
 function frame() {
   if (PERSONAL) {
     engine.tick();
@@ -641,6 +815,7 @@ function frame() {
   drawMeter();
   drawLane("left");
   drawLane("right");
+  frameFx();
   simStep();
   requestAnimationFrame(frame);
 }
@@ -662,6 +837,7 @@ $("close-result").addEventListener("click", () => { $("result").hidden = true; }
 const dlg = $("settings");
 $("open-settings").addEventListener("click", () => {
   if (!S) return;
+  $("fx-on").checked = fx.enabled;
   const f = dlg.querySelector("form");
   for (const el of f.elements) {
     if (!el.name || el.name === "save") continue;
@@ -678,6 +854,7 @@ for (const b of dlg.querySelectorAll("[data-capture]")) {
 }
 dlg.addEventListener("close", () => {
   if (dlg.returnValue !== "apply") return;
+  fx.setEnabled($("fx-on").checked);
   const f = dlg.querySelector("form");
   const changes = {};
   for (const el of f.elements) {

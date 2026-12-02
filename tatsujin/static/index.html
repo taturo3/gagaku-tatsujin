@@ -45,6 +45,8 @@
   </section>
 </main>
 
+<canvas id="fx" aria-hidden="true"></canvas>
+
 <div id="sim-help" class="sim-help" hidden>
   <b>シミュレーション</b>
   <span><kbd>←</kbd><kbd>→</kbd> 傾き(メーターをドラッグしても可)</span>
@@ -63,13 +65,16 @@
 
 <div id="result" class="overlay" hidden>
   <div class="card result">
+    <div id="r-rank" class="stamp"></div>
     <p class="result-title">演奏の結果</p>
     <p class="points"><span id="r-points">0</span><small>点</small></p>
     <table>
       <tr><th>合竹の一致</th><td id="r-match"></td></tr>
       <tr><th>鞨鼓</th><td id="r-hits"></td></tr>
       <tr><th>内訳</th><td id="r-grades"></td></tr>
+      <tr><th>最大コンボ</th><td id="r-combo"></td></tr>
     </table>
+    <p id="r-comment" class="comment"></p>
     <p class="formula">得点 = ½ × (一致時間 ÷ 演奏時間 + 成功打数 ÷ 全打数) × 100</p>
     <div class="actions">
       <button id="again" class="primary">もう一度</button>
@@ -117,6 +122,11 @@
       <label class="cabinet-only">自分で鳴らす楽器・鞨鼓(伴奏に対する倍率) <input type="number" name="player_gain" step="0.5" min="0.5"></label>
       <label>吹く楽器だけの大きさ(1 = 鞨鼓と同じ倍率) <input type="number" name="melody_level" step="0.05" min="0" max="2"></label>
       <p class="note cabinet-only">倍率を変えると曲を合成し直します(1分ほど)。</p>
+    </fieldset>
+    <fieldset>
+      <legend>演出</legend>
+      <label class="check"><input type="checkbox" id="fx-on"> 派手な演出(火花・揺れ・紙吹雪・花びら)</label>
+      <p class="note">この端末にだけ保存されます。</p>
     </fieldset>
     <label class="check"><input type="checkbox" name="save" checked> <span class="cabinet-only">config.json に保存する</span><span class="personal-only">この端末に保存する(ほかの人の端末には影響しません)</span></label>
     <div class="actions">
