@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>雅楽の達人</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="bar">
+  <h1>雅楽の達人</h1>
+  <div class="seg" role="group" aria-label="モード">
+    <button id="mode-game" data-mode="game">ゲーム</button>
+    <button id="mode-free" data-mode="free">自由演奏</button>
+  </div>
+  <label class="song">曲 <select id="song"></select></label>
+  <label class="song" title="自分で吹く楽器。ほかの2つは伴奏になる">楽器 <select id="instrument"></select></label>
+  <button id="start" class="primary">▶ 開始</button>
+  <button id="stop">■ 停止</button>
+  <button id="calibrate" class="cabinet-only" title="構えた向きを 0度(針の真ん中)にする">0度合わせ</button>
+  <label class="check" title="外すと、自分で鳴らす楽器と鞨鼓だけになる"><input type="checkbox" id="backing"> 伴奏</label>
+  <span class="spacer"></span>
+  <span id="live" class="live"></span>
+  <span id="link" class="chip"></span>
+  <button id="open-settings" title="設定">設定</button>
+</header>
+
+<main class="stage">
+  <section class="lane left">
+    <canvas id="lane-left"></canvas>
+  </section>
+  <section class="center">
+    <div class="panel score-panel">
+      <canvas id="score"></canvas>
+    </div>
+    <div class="panel meter-panel">
+      <canvas id="meter"></canvas>
+    </div>
+  </section>
+  <section class="lane right">
+    <canvas id="lane-right"></canvas>
+  </section>
+</main>
+
+<div id="sim-help" class="sim-help" hidden>
+  <b>シミュレーション</b>
+  <span><kbd>←</kbd><kbd>→</kbd> 傾き(メーターをドラッグしても可)</span>
+  <span><kbd>Space</kbd> 握る(押している間)<kbd>↑</kbd><kbd>↓</kbd> 強さ</span>
+  <span><kbd>Shift</kbd> スイッチ</span>
+  <span><kbd>F</kbd> 左足 <kbd>J</kbd> 右足<span class="personal-only">(画面の左右の足の枠を叩いても可)</span></span>
+</div>
+
+<div id="loading" class="overlay" hidden>
+  <div class="card">
+    <p>曲を準備しています…</p>
+    <div class="progress"><div id="progress-bar"></div></div>
+    <p class="note">初めての曲は合成に1分ほどかかります。次からはすぐ始まります。</p>
+  </div>
+</div>
+
+<div id="result" class="overlay" hidden>
+  <div class="card result">
+    <p class="result-title">演奏の結果</p>
+    <p class="points"><span id="r-points">0</span><small>点</small></p>
+    <table>
+      <tr><th>合竹の一致</th><td id="r-match"></td></tr>
+      <tr><th>鞨鼓</th><td id="r-hits"></td></tr>
+      <tr><th>内訳</th><td id="r-grades"></td></tr>
+    </table>
+    <p class="formula">得点 = ½ × (一致時間 ÷ 演奏時間 + 成功打数 ÷ 全打数) × 100</p>
+    <div class="actions">
+      <button id="again" class="primary">もう一度</button>
+      <button id="close-result">閉じる</button>
+    </div>
+  </div>
+</div>
+
+<dialog id="settings">
+  <form method="dialog" class="settings">
+    <h2>設定</h2>
+    <fieldset>
+      <legend>傾き・スイッチ</legend>
+      <label>スイッチの使い方
+        <select name="switch_mode">
+          <option value="hold">押している間は合竹を固定する</option>
+          <option value="commit">押した瞬間だけ合竹を替える</option>
+          <option value="off">使わない(傾きだけで替える)</option>
+        </select>
+      </label>
+      <label class="check cabinet-only"><input type="checkbox" name="angle_invert"> 傾きの向きを逆にする</label>
+      <label>持ち替えの間(秒) <input type="number" name="switch_gap" step="0.05" min="0" max="2"></label>
+      <p class="note">合竹・音が替わる前のこの秒数は楽譜を空白にし、手を回しても離しても前の音が鳴り続けます。0 で使いません。</p>
+    </fieldset>
+    <fieldset class="cabinet-only">
+      <legend>握る力(音量)</legend>
+      <div class="raw">いまの値: <b id="raw-grip">—</b></div>
+      <label>握っていないとき <input type="number" name="grip_min" step="any">
+        <button type="button" data-capture="grip_min">いまの値</button></label>
+      <label>強く握ったとき <input type="number" name="grip_max" step="any">
+        <button type="button" data-capture="grip_max">いまの値</button></label>
+      <label>鳴り始める強さ(0〜1) <input type="number" name="grip_deadzone" step="0.01" min="0" max="0.9"></label>
+    </fieldset>
+    <fieldset>
+      <legend>足(鞨鼓)</legend>
+      <div class="raw cabinet-only">いまの値: 左 <b id="raw-left">—</b> / 右 <b id="raw-right">—</b></div>
+      <label class="cabinet-only">踏んでいないとき <input type="number" name="foot_min" step="any"></label>
+      <label class="cabinet-only">強く踏んだとき <input type="number" name="foot_max" step="any"></label>
+      <label class="cabinet-only">踏んだとみなす強さ(0〜1) <input type="number" name="foot_threshold" step="0.01" min="0.02" max="1"></label>
+      <label>入力の遅れ(ミリ秒) <input type="number" name="input_latency_ms" step="5"></label>
+    </fieldset>
+    <fieldset>
+      <legend>音量</legend>
+      <label>伴奏 <input type="number" name="background_volume" step="0.1" min="0"></label>
+      <label class="cabinet-only">自分で鳴らす楽器・鞨鼓(伴奏に対する倍率) <input type="number" name="player_gain" step="0.5" min="0.5"></label>
+      <label>吹く楽器だけの大きさ(1 = 鞨鼓と同じ倍率) <input type="number" name="melody_level" step="0.05" min="0" max="2"></label>
+      <p class="note cabinet-only">倍率を変えると曲を合成し直します(1分ほど)。</p>
+    </fieldset>
+    <label class="check"><input type="checkbox" name="save" checked> <span class="cabinet-only">config.json に保存する</span><span class="personal-only">この端末に保存する(ほかの人の端末には影響しません)</span></label>
+    <div class="actions">
+      <button value="apply" class="primary">適用</button>
+      <button value="cancel" formnovalidate>閉じる</button>
+    </div>
+  </form>
+</dialog>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

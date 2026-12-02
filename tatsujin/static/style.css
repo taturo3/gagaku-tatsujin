@@ -1,0 +1,212 @@
+:root {
+  --paper: #fbf8f1;
+  --panel: #ffffff;
+  --sector: #f2ede1;
+  --line: #d8cfbb;
+  --ink: #2b2622;
+  --muted: #8a8173;
+  --shu: #c8442b;        /* 朱: 鳴らすべき合竹 */
+  --gold: #e0a23a;       /* 次の合竹 */
+  --ok: #4f9a68;         /* 合っている */
+  --left: #3b7dd8;       /* 左足 */
+  --right: #d9473f;      /* 右足 */
+  --left-bg: #eef4fc;
+  --right-bg: #fcefee;
+  --font: "BIZ UDGothic", "BIZ UDゴシック", "Yu Gothic UI", "Yu Gothic", "Hiragino Sans", "Noto Sans JP", "Meiryo", sans-serif;
+  --font-fu: "Yu Mincho", "YuMincho", "Hiragino Mincho ProN", "Noto Serif JP", "MS Mincho", serif;
+  color-scheme: light;
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* ---------------------------------------------------------------- 上の帯 */
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--line);
+  background: #fffdf8;
+  flex-wrap: wrap;
+}
+.bar h1 {
+  font-family: var(--font-fu);
+  font-size: 22px;
+  letter-spacing: 0.15em;
+  margin: 0 8px 0 0;
+  color: var(--shu);
+}
+.spacer { flex: 1; }
+button, select, input {
+  font: inherit;
+  font-size: 14px;
+}
+button {
+  border: 1px solid var(--line);
+  background: #fff;
+  color: var(--ink);
+  border-radius: 6px;
+  padding: 6px 12px;
+  cursor: pointer;
+}
+button:hover { border-color: var(--muted); }
+button:disabled { opacity: 0.45; cursor: default; }
+button.primary { background: var(--shu); border-color: var(--shu); color: #fff; }
+button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+select { padding: 5px 6px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+.seg { display: inline-flex; }
+.seg button { border-radius: 0; }
+.seg button:first-child { border-radius: 6px 0 0 6px; }
+.seg button:last-child { border-radius: 0 6px 6px 0; margin-left: -1px; }
+.seg button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+.check { display: inline-flex; align-items: center; gap: 4px; font-size: 14px; }
+.chip {
+  font-size: 12px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #eee8da;
+  color: var(--muted);
+  max-width: 340px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.chip.ok { background: #e3f1e7; color: #2f6b44; }
+.chip.ng { background: #f9e3df; color: #9b2f1d; }
+.live { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+/* 広い画面では1行に収め、入りきらないときは入力の状態(chip)と一致の表示を縮める */
+@media (min-width: 1100px) {
+  .bar { flex-wrap: nowrap; }
+  .bar > * { flex-shrink: 0; }
+  .bar > .chip, .bar > .live { flex-shrink: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+
+/* ---------------------------------------------------------------- 舞台 */
+.stage {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(90px, 11%) 1fr minmax(90px, 11%);
+  gap: 12px;
+  padding: 12px;
+}
+.lane {
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  overflow: hidden;
+  min-height: 0;
+}
+.lane.left { background: var(--left-bg); border-color: #c9dbf3; }
+.lane.right { background: var(--right-bg); border-color: #f1cfcb; }
+.center {
+  display: grid;
+  grid-template-rows: minmax(150px, 36%) 1fr;
+  gap: 12px;
+  min-height: 0;
+}
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  min-height: 0;
+  overflow: hidden;
+  position: relative;
+}
+canvas { display: block; width: 100%; height: 100%; }
+.meter-panel canvas { touch-action: none; }
+
+body.sim .stage { padding-bottom: 46px; }
+
+/* ---------------------------------------------------------------- シミュレーションの説明 */
+.sim-help {
+  position: fixed;
+  left: 50%;
+  bottom: 10px;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  font-size: 12px;
+  color: var(--muted);
+  background: rgba(255, 253, 248, 0.94);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 5px 14px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+kbd {
+  font-family: inherit;
+  font-size: 11px;
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  padding: 0 4px;
+  margin: 0 1px;
+  background: #fff;
+  color: var(--ink);
+}
+
+/* ---------------------------------------------------------------- 重ねて出すもの */
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(43, 38, 34, 0.35);
+  display: grid;
+  place-items: center;
+  z-index: 10;
+}
+.overlay[hidden] { display: none; }
+.card {
+  background: var(--panel);
+  border-radius: 16px;
+  padding: 24px 32px;
+  min-width: min(420px, 90vw);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.18);
+  text-align: center;
+}
+.progress { height: 10px; background: var(--sector); border-radius: 999px; overflow: hidden; margin: 12px 0; }
+#progress-bar { height: 100%; width: 0; background: var(--shu); transition: width 0.3s; }
+.note { font-size: 12px; color: var(--muted); }
+.result-title { font-family: var(--font-fu); font-size: 20px; letter-spacing: 0.2em; margin: 0; }
+.points { font-size: 88px; font-weight: 700; margin: 4px 0 10px; color: var(--shu); font-variant-numeric: tabular-nums; }
+.points small { font-size: 24px; margin-left: 6px; color: var(--ink); }
+.result table { margin: 0 auto; border-collapse: collapse; font-size: 16px; }
+.result th { text-align: left; padding: 4px 18px 4px 0; color: var(--muted); font-weight: normal; }
+.result td { text-align: right; padding: 4px 0; font-variant-numeric: tabular-nums; }
+.formula { font-size: 12px; color: var(--muted); margin-top: 14px; }
+.actions { display: flex; gap: 10px; justify-content: center; margin-top: 16px; }
+
+/* ---------------------------------------------------------------- 設定 */
+dialog {
+  border: none;
+  border-radius: 16px;
+  padding: 0;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25);
+  max-height: 92vh;
+}
+dialog::backdrop { background: rgba(43, 38, 34, 0.35); }
+.settings { padding: 20px 24px; width: min(560px, 92vw); display: grid; gap: 12px; }
+.settings h2 { margin: 0; font-size: 18px; }
+.settings fieldset { border: 1px solid var(--line); border-radius: 10px; padding: 8px 14px 12px; display: grid; gap: 8px; }
+.settings legend { padding: 0 6px; color: var(--muted); font-size: 13px; }
+.settings label { display: flex; align-items: center; gap: 8px; font-size: 14px; justify-content: space-between; }
+.settings label.check { justify-content: flex-start; }
+.settings input[type="number"] { width: 110px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; margin-left: auto; }
+.settings label button { padding: 3px 8px; font-size: 12px; }
+.settings .raw { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* ---------------------------------------------------------------- 各自の端末(/)と筐体(/cabinet)で出し分ける */
+body.personal .cabinet-only { display: none !important; }
+body:not(.personal) .personal-only { display: none !important; }
+/* 画面に触れて演奏するので、触ったときにページが動いたり拡大したりしないようにする */
+body.personal canvas { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }

@@ -1,0 +1,132 @@
+"""センサーの値の読み取りと、合竹・音量・足の判定。"""
+import copy
+
+import pytest
+
+from tatsujin.config import DEFAULTS
+from tatsujin.sensors import InputProcessor, LineParser
+
+
+def cfg(**kw):
+    c = copy.deepcopy(DEFAULTS)
+    c.update(kw)
+    return c
+
+
+def test_parse_csv_in_field_order():
+    p = LineParser(["angle", "grip", "switch", "left", "right"])
+    assert p.parse("93.5,1820,0,0,2400") == {"angle": 93.5, "grip": 1820, "switch": 0, "left": 0, "right": 2400}
+    assert p.parse("12.5 300") == {"angle": 12.5, "grip": 300}      # 足りない値は来なかったことにする
+    assert p.parse("hello") is None
+
+
+def test_parse_named_values_with_aliases():
+    p = LineParser(DEFAULTS["fields"], DEFAULTS["aliases"])
+    assert p.parse("a=10.5 p:200 s=1 l=0 r=3000 c=1") == {
+        "angle": 10.5, "grip": 200, "switch": 1, "left": 0, "right": 3000, "cal": 1}
+
+
+def feed_angles(proc, values, t0=0.0, dt=0.05):
+    t = t0
+    for v in values:
+        proc.feed({"angle": v}, now=t)
+        t += dt
+    return t
+
+
+def test_zero_calibration_then_tilt_selects_chords_from_left():
+    chosen = []
+    proc = InputProcessor(cfg(hold=0.0), on_chord=chosen.append)
+    feed_angles(proc, [200.0] * 5)              # この向きが 0度(針の真ん中 = 90度)になる
+    assert proc.zero == pytest.approx(200.0)
+    assert proc.angle is None and proc.chord is None
+    feed_angles(proc, [200.0 - 85] * 6, t0=1)   # 左いっぱい → 90 - 85 = 5度 → 乞
+    assert proc.angle == pytest.approx(5.0)
+    assert proc.chord == "乞"
+    feed_angles(proc, [200.0 + 85] * 6, t0=3)   # 右いっぱい → 175度 → 比
+    assert proc.chord == "比"
+    assert chosen[0] == "乞" and chosen[-1] == "比"
+
+
+def test_angle_wraps_around_360():
+    proc = InputProcessor(cfg(hold=0.0))
+    feed_angles(proc, [359.0] * 5)
+    feed_angles(proc, [3.0] * 6, t0=1)          # 359 → 3 は +4度
+    assert proc.angle == pytest.approx(94.0)
+
+
+def test_absolute_mode_and_invert():
+    proc = InputProcessor(cfg(angle_mode="absolute", angle_invert=True, hold=0.0))
+    feed_angles(proc, [10.0] * 5)
+    assert proc.angle == pytest.approx(170.0)
+    assert proc.chord == "比"
+
+
+def test_switch_hold_freezes_chord_until_released():
+    proc = InputProcessor(cfg(angle_mode="absolute", hold=0.0, switch_mode="hold"))
+    feed_angles(proc, [81.0] * 5)                # 乙
+    assert proc.chord == "乙"
+    proc.feed({"switch": 1}, now=1.0)
+    feed_angles(proc, [170.0] * 6, t0=1.1)       # 押している間に回しても…
+    assert proc.pointed == "比" and proc.chord == "乙"
+    proc.feed({"switch": 0}, now=2.0)            # 離すと、いまの傾きの合竹へ
+    assert proc.chord == "比"
+
+
+def test_switch_commit_changes_only_on_press():
+    proc = InputProcessor(cfg(angle_mode="absolute", hold=0.0, switch_mode="commit"))
+    feed_angles(proc, [81.0] * 5)
+    assert proc.chord == "乙"                     # 最初の1つは決まる
+    feed_angles(proc, [170.0] * 6, t0=1)
+    assert proc.chord == "乙"
+    proc.feed({"switch": 1}, now=2.0)
+    assert proc.chord == "比"
+
+
+def test_grip_to_volume_with_deadzone():
+    proc = InputProcessor(cfg(grip_min=100, grip_max=1100, grip_deadzone=0.1, grip_curve=1.0))
+    assert proc.volume == 0
+    proc.feed({"grip": 150})                      # 0.05 → 鳴らない
+    assert proc.volume == 0
+    proc.feed({"grip": 1100})
+    assert proc.volume == pytest.approx(1.0)
+    proc.feed({"grip": 600})                      # 0.5 → (0.5 - 0.1) / 0.9
+    assert proc.volume == pytest.approx(0.4 / 0.9)
+
+
+def test_no_grip_sensor_means_full_volume():
+    proc = InputProcessor(cfg())
+    proc.feed({"angle": 0.0})
+    assert proc.volume == 1.0
+
+
+def test_foot_press_fires_once_with_hysteresis():
+    hits = []
+    proc = InputProcessor(cfg(foot_min=0, foot_max=1000, foot_threshold=0.3), on_hit=lambda lane, t: hits.append(lane))
+    for v in (0, 100, 350, 900, 280, 250):        # 280 は 0.3 を下回るが 0.21 より上なので、まだ踏んでいる
+        proc.feed({"left": v})
+    assert hits == ["left"]
+    proc.feed({"left": 100})                      # 離した
+    proc.feed({"left": 500})
+    proc.feed({"right": 1000})
+    assert hits == ["left", "left", "right"]
+
+
+def test_device_threshold_knob():
+    hits = []
+    proc = InputProcessor(cfg(foot_min=0, foot_max=1000, foot_threshold=0.3, thr_from_device=True),
+                          on_hit=lambda lane, t: hits.append(lane))
+    proc.feed({"thr": 800, "right": 500})         # 閾値 0.8 なので 0.5 では踏んだことにならない
+    assert hits == []
+    proc.feed({"right": 900})
+    assert hits == ["right"]
+
+
+def test_calibration_button_from_device():
+    proc = InputProcessor(cfg())
+    feed_angles(proc, [10.0] * 5)
+    assert proc.zero == pytest.approx(10.0)
+    proc.feed({"cal": 1})
+    assert proc.calibrating
+    feed_angles(proc, [50.0] * 5, t0=1)
+    assert proc.zero == pytest.approx(50.0)
