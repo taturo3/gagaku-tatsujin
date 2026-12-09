@@ -1,23 +1,24 @@
 @echo off
-chcp 65001 > nul
+rem Gagaku Tatsujin launcher (with the sensor device).
+rem Setup (venv, libraries) and all messages are handled by launch.py.
+rem Keep this file ASCII-only with CRLF line endings: cmd.exe misreads UTF-8 / LF batch files.
 cd /d "%~dp0"
-if not exist "venv\Scripts\python.exe" (
-  echo 初めての起動です。このフォルダに Python の仮想環境 venv を作り、必要なライブラリを入れます。数分かかります...
-  py -3 -m venv venv 2> nul || python -m venv venv
-  if not exist "venv\Scripts\python.exe" (
-    echo.
-    echo Python が見つかりません。https://www.python.org/ から Python 3.10 以上を入れてから、もう一度ダブルクリックしてください。
-    pause
-    exit /b 1
-  )
-  "venv\Scripts\python.exe" -m pip install --disable-pip-version-check -r requirements.txt
-  if errorlevel 1 (
-    rmdir /s /q venv
-    echo.
-    echo ライブラリを入れられませんでした。インターネットにつながっているか確かめて、もう一度ダブルクリックしてください。
-    pause
-    exit /b 1
-  )
+where py >nul 2>nul
+if not errorlevel 1 (
+  py -3 launch.py %*
+  goto done
 )
-"venv\Scripts\python.exe" run.py %*
-if errorlevel 1 pause
+where python >nul 2>nul
+if not errorlevel 1 (
+  python launch.py %*
+  goto done
+)
+echo.
+echo Python was not found.
+echo Install Python 3.10 or later from https://www.python.org/
+echo (turn on "Add python.exe to PATH" in the installer), then run this file again.
+echo.
+pause
+exit /b 1
+:done
+if not "%errorlevel%"=="0" pause
