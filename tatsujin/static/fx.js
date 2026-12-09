@@ -5,7 +5,7 @@ const STORE_KEY = "gagaku-tatsujin-fx";
 const MAX_PARTICLES = 700;
 const TAU = Math.PI * 2;
 const PETAL = ["#f7b9c9", "#f9cbd6", "#f4a3b9", "#fde2e8"];
-const CONFETTI = ["#c8442b", "#e0a23a", "#4f9a68", "#3b7dd8", "#d9473f", "#9c5bd0", "#f2c94c"];
+const CONFETTI = ["#2e7d5b", "#e6b422", "#c53d43", "#f8f4e6", "#674598", "#d9b25c"];   // 散華の五色と金
 
 const easeOutBack = (x) => { const c = 1.9; return 1 + (c + 1) * (x - 1) ** 3 + c * (x - 1) ** 2; };
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -153,20 +153,16 @@ export class FX {
       if (p.kind === "spark") {
         ctx.strokeStyle = p.color; ctx.lineWidth = p.size * 0.7; ctx.lineCap = "round";
         ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.vx * 0.035, p.y - p.vy * 0.035); ctx.stroke();
-      } else if (p.kind === "star") {
-        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
-        const s = p.size;
-        ctx.beginPath();
-        for (let i = 0; i < 8; i++) {
-          const r = i % 2 ? s * 0.4 : s * 1.3, a = (i * Math.PI) / 4;
-          ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-        }
-        ctx.closePath(); ctx.fill(); ctx.restore();
+      } else if (p.kind === "star") {   // 金粉: 小さな丸い粒
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.size * 0.55, 0, TAU); ctx.fill();
       } else if (p.kind === "paper") {
         p.x += Math.sin(p.phase + p.age * p.flutter * 2) * 40 * dt;
         ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
-        ctx.scale(1, Math.abs(Math.sin(p.age * p.flutter * 3 + p.phase)) + 0.15);
-        ctx.fillRect(-p.size / 2, -p.size / 3, p.size, p.size * 0.66); ctx.restore();
+        ctx.scale(Math.abs(Math.sin(p.age * p.flutter * 3 + p.phase)) + 0.2, 1);
+        const s = p.size;   // 蓮の花びらの形(散華)
+        ctx.beginPath(); ctx.moveTo(0, -s); ctx.quadraticCurveTo(s * 0.75, -s * 0.1, 0, s * 0.8);
+        ctx.quadraticCurveTo(-s * 0.75, -s * 0.1, 0, -s); ctx.fill();
+        ctx.strokeStyle = "rgba(120,90,40,0.35)"; ctx.lineWidth = 0.8; ctx.stroke(); ctx.restore();
       } else if (p.kind === "petal") {
         p.x += Math.sin(p.phase + p.age * p.flutter) * 30 * dt;
         ctx.globalAlpha *= 0.75;
@@ -199,10 +195,11 @@ export class FX {
       ctx.translate(t.x + dx, t.y - t.rise * Math.max(0, x - 0.3));
       ctx.scale(sc, sc);
       ctx.globalAlpha = x < 0.7 ? 1 : 1 - (x - 0.7) / 0.3;
-      ctx.font = `900 ${t.size}px ${this.font}`;
-      ctx.lineWidth = t.size * 0.22; ctx.strokeStyle = "#2b2622"; ctx.strokeText(t.text, 0, 0);
-      ctx.lineWidth = t.size * 0.1; ctx.strokeStyle = "#ffffff"; ctx.strokeText(t.text, 0, 0);
+      ctx.font = `700 ${t.size}px ${this.font}`;
+      ctx.lineWidth = t.size * 0.12; ctx.strokeStyle = "rgba(16,8,24,0.85)"; ctx.strokeText(t.text, 0, 0);
+      ctx.shadowColor = t.color; ctx.shadowBlur = t.size * 0.45;
       ctx.fillStyle = t.color; ctx.fillText(t.text, 0, 0);
+      ctx.shadowBlur = 0; ctx.fillStyle = "rgba(255,255,255,0.35)"; ctx.fillText(t.text, 0, 0);
       ctx.restore();
     }
 
@@ -212,24 +209,29 @@ export class FX {
       const a = b.area || { left: 0, top: 0, width: W, height: H };
       const x = b.age / b.life;
       const inT = 0.12, outT = 0.82;
-      const slide = x < inT ? (1 - easeOutBack(x / inT)) * a.width : x > outT ? -(((x - outT) / (1 - outT)) ** 2) * a.width : 0;
+      const slide = x < inT ? (1 - (1 - (1 - x / inT) ** 3)) * a.width * 0.15 : x > outT ? -((x - outT) / (1 - outT)) * a.width * 0.1 : 0;
       const bh = Math.min(b.area ? 120 : 170, a.height * (b.area ? 0.36 : 0.24)), y = a.top + a.height * b.yf;
       ctx.save();
       ctx.beginPath(); ctx.rect(a.left, a.top, a.width, a.height); ctx.clip();
       ctx.globalAlpha = x > outT ? 1 - (x - outT) / (1 - outT) : 1;
       const g = ctx.createLinearGradient(0, y - bh / 2, 0, y + bh / 2);
-      g.addColorStop(0, "rgba(43,38,34,0)"); g.addColorStop(0.2, "rgba(43,38,34,0.8)");
-      g.addColorStop(0.8, "rgba(43,38,34,0.8)"); g.addColorStop(1, "rgba(43,38,34,0)");
+      g.addColorStop(0, "rgba(46,26,64,0)"); g.addColorStop(0.18, "rgba(46,26,64,0.85)");
+      g.addColorStop(0.82, "rgba(46,26,64,0.85)"); g.addColorStop(1, "rgba(46,26,64,0)");
+      ctx.globalAlpha *= x < inT ? x / inT : 1;
       ctx.fillStyle = g; ctx.fillRect(a.left, y - bh / 2, a.width, bh);
+      ctx.fillStyle = "#c9a45a";   // 上下の金の細線
+      ctx.fillRect(a.left, y - bh * 0.32, a.width, 1.5); ctx.fillRect(a.left, y + bh * 0.32, a.width, 1.5);
       const cx = a.left + a.width / 2;
       const size = Math.min(bh * 0.55, a.width / (b.text.length + 1));
-      ctx.font = `900 ${size}px ${this.font}`;
-      ctx.lineWidth = size * 0.14; ctx.strokeStyle = "#ffffff";
+      ctx.font = `700 ${size}px ${this.font}`;
+      ctx.lineWidth = size * 0.06; ctx.strokeStyle = "rgba(42,20,56,0.9)";
       ctx.strokeText(b.text, cx + slide, y - (b.sub ? size * 0.12 : 0));
+      ctx.shadowColor = b.color; ctx.shadowBlur = size * 0.4;
       ctx.fillStyle = b.color; ctx.fillText(b.text, cx + slide, y - (b.sub ? size * 0.12 : 0));
+      ctx.shadowBlur = 0;
       if (b.sub) {
-        ctx.font = `bold ${Math.round(size * 0.3)}px ${this.font}`;
-        ctx.fillStyle = "#ffffff"; ctx.fillText(b.sub, cx + slide * 1.2, y + size * 0.55);
+        ctx.font = `${Math.round(size * 0.3)}px ${this.font}`;
+        ctx.fillStyle = "#f3e7cc"; ctx.fillText(b.sub, cx + slide * 1.2, y + size * 0.55);
       }
       ctx.restore();
     }

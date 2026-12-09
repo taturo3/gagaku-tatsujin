@@ -13,7 +13,7 @@
     GET  /events          状態を 30 回/秒 送り続ける(Server-Sent Events)
     GET  /api/state       状態を1回だけ
     GET  /api/chart       いまの曲の譜面
-    POST /api/<操作>      mode / song / instrument / start / stop / calibrate / settings / sim
+    POST /api/<操作>      mode / song / instrument / start / stop / calibrate / settings / sim / foot
 """
 from __future__ import annotations
 
@@ -144,6 +144,8 @@ def make_server(game, host: str, port: int, store=None) -> ThreadingHTTPServer:
                     game.update_settings(body.get("changes", {}), save=bool(body.get("save")))
                 elif action == "sim":
                     game.sim_input(body)
+                elif action == "foot":
+                    game.foot_input(body.get("lane", ""), bool(body.get("down")))
                 else:
                     return self._error(f"知らない操作です: {action}", HTTPStatus.NOT_FOUND)
             except (ValueError, KeyError, RuntimeError) as e:

@@ -130,3 +130,34 @@ def test_calibration_button_from_device():
     assert proc.calibrating
     feed_angles(proc, [50.0] * 5, t0=1)
     assert proc.zero == pytest.approx(50.0)
+
+
+# ---- 笙などのデバイス: {"roll": -90〜90, "force": 0〜100, "fsrRaw": ...} の JSON の行
+def test_parse_json_lines_from_the_device():
+    p = LineParser(DEFAULTS["fields"], DEFAULTS["aliases"])
+    assert p.parse('{"roll":0.63,"force":97.2,"fsrRaw":3111}') == {"angle": 0.63, "force": 97.2, "fsrraw": 3111}
+    assert p.parse('{"roll":-4.21,"force":0.0,"fsrRaw":0}') == {"angle": -4.21, "force": 0.0, "fsrraw": 0}
+    # 読み始めで行の頭が欠けても、残りは読める
+    assert p.parse('"roll":0.63,"force":97.2,"fsrRaw":3111}') == {"angle": 0.63, "force": 97.2, "fsrraw": 3111}
+    assert p.parse('97.2,"fsrRaw":3111}') == {"fsrraw": 3111}
+
+
+def test_device_roll_selects_chords_and_force_is_volume():
+    chosen = []
+    proc = InputProcessor(cfg(hold=0.0), on_chord=chosen.append)
+    p = LineParser(DEFAULTS["fields"], DEFAULTS["aliases"])
+    t = 0.0
+    for _ in range(6):   # 構えた向き(roll 0度)が 0度合わせで針の真ん中になる
+        proc.feed(p.parse('{"roll":0.0,"force":0.0,"fsrRaw":0}'), now=t); t += 0.05
+    assert proc.zero == pytest.approx(0.0)
+    assert proc.volume == 0                       # 握っていない
+    for _ in range(6):   # 左へ 80度傾けて、強く握る
+        proc.feed(p.parse('{"roll":-80.0,"force":98.4,"fsrRaw":3150}'), now=t); t += 0.05
+    assert proc.angle == pytest.approx(10.0)      # 針は 10度(左端の帯)
+    assert proc.chord == "乞"                     # fsrRaw をスイッチと取り違えて固定したりしない
+    assert proc.switch is False
+    assert proc.volume > 0.95
+    for _ in range(6):   # 右へ 80度
+        proc.feed(p.parse('{"roll":80.0,"force":50.0,"fsrRaw":1600}'), now=t); t += 0.05
+    assert proc.chord == "比"
+    assert 0.4 < proc.volume < 0.7

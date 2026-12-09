@@ -377,6 +377,16 @@ class Game:
             raise RuntimeError("シミュレーションではありません(--sim で起動してください)")
         self.link.set(**values)
 
+    def foot_input(self, lane: str, down: bool):
+        """画面のキー(F / J)やクリックで鞨鼓を打つ。足のデバイスがまだないときの代わり。"""
+        if lane not in ("left", "right"):
+            raise ValueError("lane は left か right です")
+        if isinstance(self.link, SimSource):
+            self.link.set(**{lane: 1.0 if down else 0.0})
+            return
+        c = self.cfg
+        self.proc.feed({lane: c["foot_max"] if down else c["foot_min"]})
+
     # ================================================================ 画面へ渡す状態
     def snapshot(self) -> dict:
         with self._lock:

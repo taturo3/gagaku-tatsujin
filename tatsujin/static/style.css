@@ -244,3 +244,115 @@ body.fever .lane.right { background: linear-gradient(180deg, #fff6dc, var(--righ
   to   { opacity: 1; transform: rotate(-14deg) scale(1); }
 }
 .result .comment { font-family: var(--font-fu); font-size: 20px; color: var(--shu); margin: 10px 0 0; font-weight: 700; }
+
+/* ================================================================ 夜の舞楽
+   後ろは背景の情景(#bg: 夜空・満月・瑞雲・篝火・火の粉。scene.js)。その上に黒漆のパネルが浮かび、
+   四隅に金具、縁に金と朱。文字は明るく、鳴らすべきもの・鳴っているものが光る */
+:root {
+  --paper: #120c1a;
+  --panel: #1a1222;
+  --sector: #2a1d36;
+  --line: #6b5634;
+  --ink: #f3e7cc;        /* 文字(明るい生成り) */
+  --muted: #a99a80;
+  --shu: #e0553e;        /* 朱(暗い地で映えるよう明るめ) */
+  --gold: #d9b25c;
+  --ok: #5fbf86;
+  --left: #4f86e8;       /* 瑠璃 */
+  --right: #e8505a;      /* 紅 */
+  color-scheme: dark;
+}
+body { background: #0b0a1e; color: var(--ink); }
+#bg { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; }
+.bar, .stage { position: relative; z-index: 1; }
+.sim-help { z-index: 5; }
+
+/* 上の帯: 夜空に溶ける黒、金と朱の細い線 */
+.bar {
+  background: linear-gradient(180deg, rgba(8, 6, 18, 0.92), rgba(18, 12, 30, 0.75));
+  border-bottom: 1px solid #d9b25c;
+  box-shadow: 0 2px 0 rgba(224, 85, 62, 0.8), 0 8px 24px rgba(0, 0, 0, 0.5);
+  color: var(--ink);
+}
+.bar h1 {
+  color: #ffe6a6;
+  font-weight: 700;
+  letter-spacing: 0.25em;
+  text-shadow: 0 0 12px rgba(255, 200, 100, 0.8), 0 0 28px rgba(224, 85, 62, 0.55);
+  display: flex; align-items: center; gap: 8px;
+}
+.bar h1::before {
+  content: ""; width: 32px; height: 32px; flex: none;
+  background: url("favicon.svg") center / contain no-repeat;
+  filter: drop-shadow(0 0 6px rgba(255, 160, 80, 0.8));
+}
+.bar .live { color: #ffe6a6; font-size: 14px; text-shadow: 0 0 8px rgba(255, 200, 100, 0.6); }
+button { background: rgba(255, 255, 255, 0.06); color: var(--ink); border-color: rgba(217, 178, 92, 0.6); }
+button:hover { border-color: #ffe6a6; box-shadow: 0 0 10px rgba(255, 200, 100, 0.35); }
+button.primary {
+  background: linear-gradient(180deg, #e8603f, #a8301f);
+  border-color: #ffd27a; color: #fff;
+  box-shadow: 0 0 14px rgba(232, 96, 63, 0.6);
+}
+select { background: #1d1428; color: var(--ink); border-color: rgba(217, 178, 92, 0.6); }
+.seg button[aria-pressed="true"] { background: linear-gradient(180deg, #ffe08a, #c9a045); color: #1a1120; border-color: #ffe08a; }
+.chip { background: rgba(255, 255, 255, 0.08); color: var(--muted); }
+
+/* パネル: 黒漆に四隅の金具。拍に合わせて金色に光る */
+.stage { gap: 18px; padding: 18px; }
+.panel, .lane {
+  border: 1px solid rgba(217, 178, 92, 0.55);
+  border-radius: 4px;
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.6),
+    0 0 0 4px rgba(168, 48, 31, 0.75),
+    0 14px 34px rgba(0, 0, 0, 0.55),
+    0 0 calc(18px + var(--beat, 0) * 34px) rgba(255, 190, 90, calc(0.15 + var(--beat, 0) * 0.55));
+}
+.panel {
+  background: linear-gradient(#d9b25c,#d9b25c) top left / 22px 2px no-repeat, linear-gradient(#d9b25c,#d9b25c) top left / 2px 22px no-repeat, linear-gradient(#d9b25c,#d9b25c) top right / 22px 2px no-repeat, linear-gradient(#d9b25c,#d9b25c) top right / 2px 22px no-repeat, linear-gradient(#d9b25c,#d9b25c) bottom left / 22px 2px no-repeat, linear-gradient(#d9b25c,#d9b25c) bottom left / 2px 22px no-repeat, linear-gradient(#d9b25c,#d9b25c) bottom right / 22px 2px no-repeat, linear-gradient(#d9b25c,#d9b25c) bottom right / 2px 22px no-repeat, linear-gradient(180deg, rgba(26, 18, 38, 0.8), rgba(14, 10, 22, 0.86));
+}
+
+/* 鞨鼓のレーン: 夜の闇に、瑠璃と紅の光 */
+.lane.left {
+  background: linear-gradient(#d9b25c,#d9b25c) top left / 22px 2px no-repeat, linear-gradient(#d9b25c,#d9b25c) top left / 2px 22px no-repeat, linear-gradient(#d9b25c,#d9b25c) top right / 22px 2px no-repeat, linear-gradient(#d9b25c,#d9b25c) top right / 2px 22px no-repeat, linear-gradient(#d9b25c,#d9b25c) bottom left / 22px 2px no-repeat, linear-gradient(#d9b25c,#d9b25c) bottom left / 2px 22px no-repeat, linear-gradient(#d9b25c,#d9b25c) bottom right / 22px 2px no-repeat, linear-gradient(#d9b25c,#d9b25c) bottom right / 2px 22px no-repeat, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28'%3E%3Cg fill='none' stroke='%23e8cf8f' stroke-opacity='0.07' stroke-width='1.2'%3E%3Ccircle cx='0' cy='0' r='14'/%3E%3Ccircle cx='28' cy='0' r='14'/%3E%3Ccircle cx='0' cy='28' r='14'/%3E%3Ccircle cx='28' cy='28' r='14'/%3E%3Ccircle cx='14' cy='14' r='14'/%3E%3C/g%3E%3C/svg%3E"),
+    linear-gradient(180deg, rgba(8, 12, 32, 0.92), rgba(16, 34, 84, 0.9));
+}
+.lane.right {
+  background: linear-gradient(#d9b25c,#d9b25c) top left / 22px 2px no-repeat, linear-gradient(#d9b25c,#d9b25c) top left / 2px 22px no-repeat, linear-gradient(#d9b25c,#d9b25c) top right / 22px 2px no-repeat, linear-gradient(#d9b25c,#d9b25c) top right / 2px 22px no-repeat, linear-gradient(#d9b25c,#d9b25c) bottom left / 22px 2px no-repeat, linear-gradient(#d9b25c,#d9b25c) bottom left / 2px 22px no-repeat, linear-gradient(#d9b25c,#d9b25c) bottom right / 22px 2px no-repeat, linear-gradient(#d9b25c,#d9b25c) bottom right / 2px 22px no-repeat, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28'%3E%3Cg fill='none' stroke='%23e8cf8f' stroke-opacity='0.07' stroke-width='1.2'%3E%3Ccircle cx='0' cy='0' r='14'/%3E%3Ccircle cx='28' cy='0' r='14'/%3E%3Ccircle cx='0' cy='28' r='14'/%3E%3Ccircle cx='28' cy='28' r='14'/%3E%3Ccircle cx='14' cy='14' r='14'/%3E%3C/g%3E%3C/svg%3E"),
+    linear-gradient(180deg, rgba(32, 8, 14, 0.92), rgba(84, 16, 28, 0.9));
+}
+/* フィーバー: 金色の光に包まれる */
+body.fever .lane.left, body.fever .lane.right {
+  background: linear-gradient(#d9b25c,#d9b25c) top left / 22px 2px no-repeat, linear-gradient(#d9b25c,#d9b25c) top left / 2px 22px no-repeat, linear-gradient(#d9b25c,#d9b25c) top right / 22px 2px no-repeat, linear-gradient(#d9b25c,#d9b25c) top right / 2px 22px no-repeat, linear-gradient(#d9b25c,#d9b25c) bottom left / 22px 2px no-repeat, linear-gradient(#d9b25c,#d9b25c) bottom left / 2px 22px no-repeat, linear-gradient(#d9b25c,#d9b25c) bottom right / 22px 2px no-repeat, linear-gradient(#d9b25c,#d9b25c) bottom right / 2px 22px no-repeat, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28'%3E%3Cg fill='none' stroke='%23e8cf8f' stroke-opacity='0.07' stroke-width='1.2'%3E%3Ccircle cx='0' cy='0' r='14'/%3E%3Ccircle cx='28' cy='0' r='14'/%3E%3Ccircle cx='0' cy='28' r='14'/%3E%3Ccircle cx='28' cy='28' r='14'/%3E%3Ccircle cx='14' cy='14' r='14'/%3E%3C/g%3E%3C/svg%3E"),
+    linear-gradient(180deg, rgba(40, 24, 8, 0.9), rgba(140, 90, 20, 0.85));
+  animation: fever 0.8s ease-in-out infinite alternate;
+}
+@keyframes fever {
+  from { box-shadow: 0 0 0 4px rgba(168, 48, 31, 0.75), 0 0 18px rgba(255, 190, 90, 0.45); }
+  to   { box-shadow: 0 0 0 4px #ffd27a, 0 0 46px rgba(255, 190, 90, 0.95); }
+}
+
+/* 重ねて出すもの・設定も夜の色に */
+.overlay { background: rgba(6, 4, 14, 0.6); }
+.card {
+  background: linear-gradient(#d9b25c,#d9b25c) top left / 22px 2px no-repeat, linear-gradient(#d9b25c,#d9b25c) top left / 2px 22px no-repeat, linear-gradient(#d9b25c,#d9b25c) top right / 22px 2px no-repeat, linear-gradient(#d9b25c,#d9b25c) top right / 2px 22px no-repeat, linear-gradient(#d9b25c,#d9b25c) bottom left / 22px 2px no-repeat, linear-gradient(#d9b25c,#d9b25c) bottom left / 2px 22px no-repeat, linear-gradient(#d9b25c,#d9b25c) bottom right / 22px 2px no-repeat, linear-gradient(#d9b25c,#d9b25c) bottom right / 2px 22px no-repeat, linear-gradient(180deg, #221830, #140e1e);
+  color: var(--ink);
+  border: 1px solid rgba(217, 178, 92, 0.7);
+  box-shadow: 0 0 0 4px rgba(168, 48, 31, 0.8), 0 0 60px rgba(255, 190, 90, 0.35), 0 20px 50px rgba(0, 0, 0, 0.6);
+}
+.result-title { color: #ffe6a6; }
+.points { color: #ffe6a6; font-family: var(--font-fu); text-shadow: 0 0 20px rgba(255, 190, 90, 0.9), 0 0 40px rgba(224, 85, 62, 0.6); }
+.points small { color: var(--ink); text-shadow: none; }
+.result .comment { color: #ffd0a8; text-shadow: 0 0 10px rgba(224, 85, 62, 0.7); }
+.stamp { background: rgba(255, 246, 230, 0.95); }
+.progress { background: rgba(255, 255, 255, 0.1); }
+#progress-bar { background: linear-gradient(90deg, #e0553e, #ffd76a); box-shadow: 0 0 10px rgba(255, 190, 90, 0.8); }
+dialog { background: #1d1428; color: var(--ink); border: 1px solid rgba(217, 178, 92, 0.7); }
+dialog::backdrop { background: rgba(6, 4, 14, 0.6); }
+.settings fieldset { border-color: rgba(217, 178, 92, 0.35); }
+.settings input[type="number"] { background: #120c1a; color: var(--ink); border-color: rgba(217, 178, 92, 0.5); }
+.sim-help { background: rgba(14, 10, 24, 0.88); border-color: rgba(217, 178, 92, 0.5); color: var(--muted); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4); }
+kbd { background: #2a1d36; color: var(--ink); border-color: rgba(217, 178, 92, 0.5); }
+
+body.fx-off .lane { animation: none !important; }

@@ -14,8 +14,11 @@ DEFAULTS: dict = {
     "baud": 115200,
     # 1行に並ぶ数値の意味(左から順)。"a=10,p=200" のような名前つきの行にも対応する(下の aliases)
     "fields": ["angle", "grip", "switch", "left", "right"],
-    "aliases": {"a": "angle", "ang": "angle", "p": "grip", "g": "grip", "s": "switch", "sw": "switch",
+    "aliases": {"a": "angle", "ang": "angle", "roll": "angle", "p": "grip", "g": "grip", "s": "switch", "sw": "switch",
                 "l": "left", "f2": "left", "r": "right", "f3": "right", "c": "cal", "t": "thr"},
+    # 名前つき・JSON の行の "force" は、握る力を 0〜force_max で表す(笙などのデバイスは 0〜100)。
+    # "grip" は grip_min〜grip_max の生の値(下)
+    "force_max": 100.0,
     "send_commands": True,     # 合竹・音量・打音などを筐体のマイコンへ送る(人形を動かす用)
 
     # ---- 吹く楽器

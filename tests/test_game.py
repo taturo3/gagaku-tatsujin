@@ -309,3 +309,15 @@ def test_switching_instrument_changes_what_the_tilt_selects(game):
 def test_unknown_instrument_is_rejected(game):
     with pytest.raises(ValueError):
         game.set_instrument("biwa")
+
+
+def test_foot_input_from_the_screen_plays_kakko(game):
+    """鞨鼓のデバイスがないときは、画面のキー・クリックで打てる(シミュレーションでも、そうでなくても)。"""
+    game.start()
+    step(game, 0.5)
+    game.engine.now = 1.02
+    game.foot_input("right", True)
+    game.foot_input("right", False)
+    assert game.note_grade.get(0) == "優"
+    with pytest.raises(ValueError):
+        game.foot_input("middle", True)

@@ -3,6 +3,7 @@
 //   /cabinet  筐体(センサー)で演奏する。サーバーから 30 回/秒 届く状態(/events)を描き、音は PC のスピーカーから
 import { LocalGame } from "./engine.js";
 import { FX } from "./fx.js";
+import { Scene } from "./scene.js";
 
 const PERSONAL = !location.pathname.startsWith("/cabinet");
 const engine = PERSONAL ? new LocalGame() : null;
@@ -36,6 +37,7 @@ let resultShownFor = null;
 
 // ---- 派手な演出(fx.js)
 const fx = new FX($("fx"), document.querySelector(".stage"), FONT_FU);
+const scene = new Scene($("bg"));           // 背景の情景(夜空・月・雲・篝火)
 let combo = 0, maxCombo = 0, comboAt = 0;   // 鞨鼓を続けて当てた数
 const FEVER = 20;                           // この数を越えるとフィーバー
 let prevState = null, prevMatching = false;
@@ -76,16 +78,16 @@ function onJudgment(j) {
     if (combo % 10 === 0) {
       // 演奏中なので、譜面と落ちてくるノートを隠さないよう、メーターの中だけに短く出す
       fx.banner(`${combo} コンボ！`, { sub: combo === FEVER ? "フィーバー突入！" : combo > FEVER ? "フィーバー中！" : "その調子！",
-                                       color: combo >= FEVER ? "#ff7a3d" : COL.gold, area: rectOf("meter"), y: 0.5, life: 1.1 });
+                                       color: combo >= FEVER ? "#e8cf8f" : COL.gold, area: rectOf("meter"), y: 0.5, life: 1.1 });
       fx.confetti(combo >= FEVER ? 90 : 45);
       fx.flash(COL.gold, 0.22, 0.3);
     }
   } else if (j.grade === "不可") {
-    fx.pop(x, y - 80, "不可", { color: "#9a9184", size: 54, wobble: true });
+    fx.pop(x, y - 80, "不可", { color: "#b9b0c4", size: 54, wobble: true });
     fx.shake(3, 0.18);
     if (combo >= 10) {
       const [mx, my] = meterTop();
-      fx.pop(mx, my, `${combo} コンボで途切れた…`, { color: "#9a9184", size: 30, life: 1.2 });
+      fx.pop(mx, my, `${combo} コンボで途切れた…`, { color: "#b9b0c4", size: 30, life: 1.2 });
     }
     combo = 0;
   }
@@ -290,7 +292,7 @@ function onState() {
   // 演奏の始まり・吹く楽器が合った瞬間
   if (prevState === "countin" && st === "playing") {
     fx.banner("始め！", { sub: `${S.song ? S.song.title : ""} ・ ${instName()}と鞨鼓`, color: COL.shu, life: 1.3 });
-    fx.flash("#ffffff", 0.5, 0.35);
+    fx.flash("#ffe6a6", 0.45, 0.4);
     fx.confetti(40);
   } else if (prevState !== null && prevState !== "free" && st === "free") {
     fx.banner("自由演奏", { sub: "好きなように鳴らしてください", color: COL.gold, life: 1.3 });
@@ -322,7 +324,7 @@ function onState() {
   onState.lastError = S.error;
 
   if (document.getElementById("settings").open) {
-    $("raw-grip").textContent = fmt(inp.raw.grip);
+    $("raw-grip").textContent = fmt(inp.raw.grip ?? inp.raw.force);
     $("raw-left").textContent = fmt(inp.raw.left);
     $("raw-right").textContent = fmt(inp.raw.right);
   }
@@ -363,7 +365,9 @@ function showResult(r) {
   $("result").hidden = false;
 }
 
-// ================================================================ 描く
+// ================================================================ 描く(夜の舞楽の舞台)
+// パネルは黒漆のガラス。文字は明るく、鳴らすべきもの・鳴っているものが光る。
+// 鞨鼓の的は、舞楽の鼉太鼓のように火焔の輪と三つ巴を持つ。
 function setup(canvas) {
   const dpr = window.devicePixelRatio || 1;
   const w = canvas.clientWidth, h = canvas.clientHeight;
@@ -395,18 +399,101 @@ function message(ctx, w, h, text, size = 18) {
   ctx.fillText(text, w / 2, h / 2);
 }
 
+// 光をまとった文字
+function glowText(ctx, text, x, y, color, glow = color, blur = 14) {
+  ctx.save();
+  ctx.shadowColor = glow; ctx.shadowBlur = blur;
+  ctx.fillStyle = color; ctx.fillText(text, x, y);
+  ctx.restore();
+}
+
+const clock = () => performance.now() / 1000;
+
+// 三つ巴(鼉太鼓・鞨鼓の鼓面の紋)
+function drawTomoe(ctx, x, y, R, color, rot = 0) {
+  ctx.save();
+  ctx.translate(x, y); ctx.rotate(rot); ctx.fillStyle = color;
+  const a = R * 0.34, d = R - a;   // 頭(円)の半径と、中心からの距離(頭は外の円に接する)
+  for (let k = 0; k < 3; k++) {
+    ctx.beginPath();
+    ctx.arc(d, 0, a, Math.PI, 0, true);             // 頭の内側から外側へ
+    ctx.arc(0, 0, R, 0, 1.9, false);                 // 尾の外側: 外の円に沿う
+    ctx.quadraticCurveTo(Math.cos(0.9) * R * 0.55, Math.sin(0.9) * R * 0.55, d - a, 0);   // 尾の内側: 細くなって頭へ戻る
+    ctx.closePath(); ctx.fill();
+    ctx.rotate((Math.PI * 2) / 3);
+  }
+  ctx.restore();
+}
+
+// 鼉太鼓のような鼓面: 火焔の輪、金の縁、色の鼓面、三つ巴。heat 0〜1 で炎が伸びて明るくなる
+function drawDrum(ctx, x, y, r, col, heat, flames = 14) {
+  const t = clock();
+  ctx.save();
+  if (fx.enabled || heat > 0) {
+    for (let i = 0; i < flames; i++) {
+      const th = (i / flames) * Math.PI * 2 + (fx.enabled ? t * 0.2 : 0);
+      const flick = fx.enabled ? 0.5 + 0.5 * Math.sin(t * 9 + i * 1.7) : 0.5;
+      const len = r * (1.32 + 0.16 * flick + 0.5 * heat);
+      const w = (Math.PI / flames) * 0.95, tip = th + 0.22;
+      const g = ctx.createRadialGradient(x, y, r * 0.9, x, y, len);
+      g.addColorStop(0, "#b8281c"); g.addColorStop(0.55, "#ee6a2a"); g.addColorStop(1, "#ffd76a");
+      ctx.beginPath();
+      ctx.moveTo(x + Math.cos(th - w) * r * 0.97, y + Math.sin(th - w) * r * 0.97);
+      ctx.quadraticCurveTo(x + Math.cos(th - w * 0.1) * len * 0.95, y + Math.sin(th - w * 0.1) * len * 0.95,
+                           x + Math.cos(tip) * len, y + Math.sin(tip) * len);
+      ctx.quadraticCurveTo(x + Math.cos(th + w) * r * 1.22, y + Math.sin(th + w) * r * 1.22,
+                           x + Math.cos(th + w) * r * 0.97, y + Math.sin(th + w) * r * 0.97);
+      ctx.closePath();
+      ctx.globalAlpha = 0.5 + 0.5 * Math.max(heat, 0.25);
+      ctx.fillStyle = g; ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+  // 鼓面
+  ctx.shadowColor = col; ctx.shadowBlur = 10 + 30 * heat;
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fillStyle = "#1a1120"; ctx.fill();
+  ctx.shadowBlur = 0;
+  const face = ctx.createRadialGradient(x - r * 0.3, y - r * 0.3, r * 0.1, x, y, r);
+  face.addColorStop(0, alpha(col, 0.55 + 0.45 * heat)); face.addColorStop(1, alpha(col, 0.25 + 0.4 * heat));
+  ctx.fillStyle = face; ctx.fill();
+  ctx.lineWidth = Math.max(2, r * 0.11); ctx.strokeStyle = COL.gold; ctx.stroke();
+  drawTomoe(ctx, x, y, r * 0.6, heat > 0.3 ? "#fff3cf" : "#e9cf8e", fx.enabled ? t * (0.4 + 3 * heat) : 0);
+  ctx.restore();
+}
+
+// 光る玉(鞨鼓のノート)
+function drawOrb(ctx, x, y, r, col, sym, dim) {
+  ctx.save();
+  if (!dim) { ctx.shadowColor = col; ctx.shadowBlur = r * 1.3; }
+  const g = ctx.createRadialGradient(x - r * 0.3, y - r * 0.35, r * 0.1, x, y, r);
+  g.addColorStop(0, dim ? "#8a8390" : "#ffffff"); g.addColorStop(0.4, dim ? "#5a5560" : col); g.addColorStop(1, dim ? "#3a3540" : alpha(col, 0.8));
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fillStyle = g; ctx.fill();
+  ctx.restore();
+  ctx.lineWidth = 1.5; ctx.strokeStyle = alpha(COL.gold, dim ? 0.3 : 0.9); ctx.stroke();
+  ctx.save();
+  ctx.fillStyle = "#ffffff"; ctx.shadowColor = "rgba(0,0,0,0.8)"; ctx.shadowBlur = 4;
+  ctx.font = `bold ${Math.round(r * 1.0)}px ${FONT_FU}`;
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.fillText(sym === "片来" ? "片" : sym === "諸来" ? "諸" : sym, x, y + 1);
+  ctx.restore();
+}
+
 // ---------------------------------------------------------------- 楽譜(上)
 function drawScore() {
   const [ctx, w, h] = setup($("score"));
   if (!S) return;
   if (S.mode === "free") {
-    message(ctx, w, h, PERSONAL ? `自由演奏 — メーターに触れて${instName()}の${unit()}を選んで鳴らします。左右の足の枠で鞨鼓を打てます。`
-      : `自由演奏 — 傾けて${instName()}の${unit()}を選び、握って鳴らします。足で鞨鼓を打てます。`, Math.min(20, w / 40));
+    ctx.font = `bold ${Math.min(34, w / 22)}px ${FONT_FU}`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    glowText(ctx, "自由演奏", w / 2, h / 2 - 22, COL.gold, COL.gold, 18);
+    message(ctx, w, h + 50, PERSONAL ? `メーターに触れて${instName()}の${unit()}を選んで鳴らします。左右の鼓面で鞨鼓を打てます。`
+      : `傾けて${instName()}の${unit()}を選び、握って鳴らします。足で鞨鼓を打てます。`, Math.min(18, w / 44));
     return;
   }
   if (!chart) { message(ctx, w, h, S.state === "loading" ? "曲を準備しています…" : "曲がありません"); return; }
   const t = nowT();
-  const labelW = 74;
+  const labelW = 78;
   const nowX = labelW + (w - labelW) * 0.16;
   const pps = (w - nowX) / AHEAD;
   const X = (time) => nowX + (time - t) * pps;
@@ -417,134 +504,133 @@ function drawScore() {
   scoreGeom.nowX = nowX; scoreGeom.rows = rows;
   const pulse = fx.enabled && (S.state === "playing" || S.state === "countin") ? beatPulse(t) : 0;
 
-  // 段の背景と名前
-  ctx.fillStyle = alpha(COL.left, 0.06);
-  ctx.fillRect(0, rows.left[0], w, rowH);
-  ctx.fillStyle = alpha(COL.right, 0.06);
-  ctx.fillRect(0, rows.right[0], w, rowH);
-  ctx.strokeStyle = COL.line;
-  ctx.lineWidth = 1;
-  for (const y of [rows.left[0], rows.right[0]]) {
-    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+  // 鞨鼓の段: 色の光の帯
+  for (const lane of ["left", "right"]) {
+    const c = lane === "left" ? COL.left : COL.right;
+    const g = ctx.createLinearGradient(labelW, 0, w, 0);
+    g.addColorStop(0, alpha(c, 0.22)); g.addColorStop(0.3, alpha(c, 0.08)); g.addColorStop(1, alpha(c, 0.02));
+    ctx.fillStyle = g; ctx.fillRect(labelW, rows[lane][0] + 2, w - labelW, rowH - 4);
   }
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.font = `bold 22px ${FONT_FU}`;
-  ctx.fillStyle = COL.ink;
-  ctx.fillText(instName(), labelW / 2, (rows.sho[0] + rows.sho[1]) / 2);
-  ctx.font = `13px ${FONT}`;
-  ctx.fillStyle = COL.left;
-  ctx.fillText("鞨鼓 左", labelW / 2, (rows.left[0] + rows.left[1]) / 2);
-  ctx.fillStyle = COL.right;
-  ctx.fillText("鞨鼓 右", labelW / 2, (rows.right[0] + rows.right[1]) / 2);
+  // 名前の列
+  ctx.fillStyle = "rgba(0,0,0,0.28)"; ctx.fillRect(0, 0, labelW, h);
+  ctx.fillStyle = alpha(COL.gold, 0.6); ctx.fillRect(labelW - 1, 0, 1, h);
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.font = `bold 24px ${FONT_FU}`;
+  glowText(ctx, instName(), labelW / 2, (rows.sho[0] + rows.sho[1]) / 2, COL.gold, COL.gold, 10);
+  ctx.font = `bold 13px ${FONT}`;
+  glowText(ctx, "鞨鼓 左", labelW / 2, (rows.left[0] + rows.left[1]) / 2, COL.left, COL.left, 8);
+  glowText(ctx, "鞨鼓 右", labelW / 2, (rows.right[0] + rows.right[1]) / 2, COL.right, COL.right, 8);
 
   ctx.save();
   ctx.beginPath(); ctx.rect(labelW, 0, w - labelW, h); ctx.clip();
   // 小節線
-  ctx.strokeStyle = alpha(COL.line, 0.8);
+  ctx.strokeStyle = alpha(COL.gold, 0.16); ctx.lineWidth = 1;
   for (const b of chart.bars) {
     const x = X(b);
     if (x < labelW || x > w) continue;
     ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, bottom); ctx.stroke();
   }
   // 吹く楽器の合竹・譜字
-  const pad = 6;
+  const pad = 7;
+  const my = (rows.sho[0] + rows.sho[1]) / 2;
   for (const s of chart.melody) {
     const cut = s.cut ?? s.end;   // cut〜end は持ち替えの間(空白)
     const x0 = X(s.start), x1 = X(cut), xe = X(s.end);
     if (xe < labelW || x0 > w) continue;
     const cur = s.start <= t && t < cut;
     const past = cut <= t;
-    if (cut < s.end - 1e-6) {
-      // 持ち替えの間: 前の音がそのまま続くことを、細い帯で示す
+    if (cut < s.end - 1e-6) {   // 持ち替えの間: 前の音がそのまま続く細い金の帯
       const inGap = cut <= t && t < s.end;
-      const my = (rows.sho[0] + rows.sho[1]) / 2;
-      roundRect(ctx, x1, my - 3, Math.max(2, xe - x1 - 1.5), 6, 3);
-      ctx.fillStyle = inGap ? COL.gold : alpha(COL.muted, 0.3);
-      ctx.fill();
+      ctx.save();
+      if (inGap) { ctx.shadowColor = COL.gold; ctx.shadowBlur = 12; }
+      roundRect(ctx, x1, my - 2, Math.max(2, xe - x1 - 1.5), 4, 2);
+      ctx.fillStyle = inGap ? COL.gold : alpha(COL.gold, 0.3); ctx.fill();
+      ctx.restore();
       if (xe - x1 > 44) {
-        ctx.font = `12px ${FONT}`;
+        ctx.font = `12px ${FONT}`; ctx.textAlign = "center";
         ctx.fillStyle = inGap ? COL.gold : COL.muted;
-        ctx.textAlign = "center";
         ctx.fillText("持ち替え", (x1 + xe) / 2, my - 14);
       }
     }
-    roundRect(ctx, x0 + 1.5, rows.sho[0] + pad, Math.max(4, x1 - x0 - 3), shoH - 2 * pad, 8);
-    ctx.fillStyle = cur ? alpha(S.matching ? COL.ok : COL.shu, 0.16) : past ? "#f4f1ea" : COL.sector;
-    if (cur && S.matching && fx.enabled) {   // 合っている間は、拍に合わせて光る
-      ctx.save(); ctx.shadowColor = COL.ok; ctx.shadowBlur = 14 + 22 * pulse; ctx.fill(); ctx.restore();
+    const bx = x0 + 1.5, bw = Math.max(4, x1 - x0 - 3), by = rows.sho[0] + pad, bh = shoH - 2 * pad;
+    roundRect(ctx, bx, by, bw, bh, 6);
+    if (cur) {
+      const c = S.matching ? COL.ok : COL.shu;
+      const g = ctx.createLinearGradient(0, by, 0, by + bh);
+      g.addColorStop(0, alpha(c, 0.7)); g.addColorStop(1, alpha(c, 0.3));
+      ctx.save(); ctx.shadowColor = c; ctx.shadowBlur = 16 + 26 * pulse;
+      ctx.fillStyle = g; ctx.fill(); ctx.restore();
+      ctx.lineWidth = 2; ctx.strokeStyle = "#fff1cf"; ctx.stroke();
+    } else if (past) {
+      ctx.fillStyle = "rgba(255,255,255,0.04)"; ctx.fill();
+      ctx.lineWidth = 1; ctx.strokeStyle = alpha(COL.line, 0.6); ctx.stroke();
+    } else {
+      const g = ctx.createLinearGradient(0, by, 0, by + bh);
+      g.addColorStop(0, "rgba(60,40,80,0.75)"); g.addColorStop(1, "rgba(30,20,44,0.75)");
+      ctx.fillStyle = g; ctx.fill();
+      ctx.lineWidth = 1.2; ctx.strokeStyle = alpha(COL.gold, 0.75); ctx.stroke();
     }
-    ctx.fill();
-    ctx.lineWidth = cur ? 2 : 1;
-    ctx.strokeStyle = cur ? (S.matching ? COL.ok : COL.shu) : COL.line;
-    ctx.stroke();
     const size = Math.min(shoH * 0.55, 46);
     ctx.font = `${cur ? "bold " : ""}${size}px ${FONT_FU}`;
-    ctx.fillStyle = past ? COL.muted : cur ? COL.shu : COL.ink;
     ctx.textAlign = "left";
-    ctx.fillText(s.chord, Math.max(x0 + 10, Math.min(nowX + 8, x1 - size * s.chord.length - 6)), (rows.sho[0] + rows.sho[1]) / 2);
+    const tx = Math.max(x0 + 10, Math.min(nowX + 8, x1 - size * s.chord.length - 6));
+    if (cur) glowText(ctx, s.chord, tx, my, "#ffffff", "#fff1cf", 12);
+    else { ctx.fillStyle = past ? COL.muted : COL.ink; ctx.fillText(s.chord, tx, my); }
   }
-  // 鞨鼓
+  // 「いま」の線の上の、鞨鼓を打つ的(小さな鼉太鼓)
   const r = Math.min(rowH * 0.32, 16);
+  for (const lane of ["left", "right"]) {
+    const y = (rows[lane][0] + rows[lane][1]) / 2;
+    const heat = Math.max(0, 1 - (performance.now() - flashes[lane]) / 300);
+    drawDrum(ctx, nowX, y, r + 3, lane === "left" ? COL.left : COL.right, Math.max(heat, pulse * 0.4), 10);
+  }
+  // 鞨鼓の玉
   for (const n of chart.kakko) {
     const x = X(n.t);
     if (x < labelW - r || x > w + r) continue;
-    const y = (rows[n.lane][0] + rows[n.lane][1]) / 2;
     const g = grades.get(n.id);
-    const col = n.lane === "left" ? COL.left : COL.right;
-    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
-    if (g === "不可") {
-      ctx.fillStyle = "#d9d4ca"; ctx.fill();
-    } else if (g) {
-      ctx.fillStyle = alpha(col, 0.25); ctx.fill();
-      ctx.lineWidth = 3; ctx.strokeStyle = GRADE_COL[g]; ctx.stroke();
-    } else {
-      ctx.fillStyle = col; ctx.fill();
-    }
-    ctx.fillStyle = g ? COL.ink : "#fff";
-    ctx.font = `bold ${Math.round(r * 1.05)}px ${FONT_FU}`;
-    ctx.textAlign = "center";
-    ctx.fillText(n.sym === "片来" ? "片" : n.sym === "諸来" ? "諸" : n.sym, x, y + 1);
+    if (g === "優" || g === "良") continue;   // 当てた玉は消える(火花になる)
+    const y = (rows[n.lane][0] + rows[n.lane][1]) / 2;
+    drawOrb(ctx, x, y, r, n.lane === "left" ? COL.left : COL.right, n.sym, g === "不可");
   }
   ctx.restore();
-  // いまの位置(拍に合わせて光る)
-  if (pulse > 0.02) {
-    ctx.strokeStyle = alpha(COL.gold, 0.55 * pulse);
-    ctx.lineWidth = 2.5 + 16 * pulse;
-    ctx.beginPath(); ctx.moveTo(nowX, top); ctx.lineTo(nowX, bottom); ctx.stroke();
-  }
-  ctx.strokeStyle = COL.shu;
-  ctx.lineWidth = 2.5;
-  ctx.beginPath(); ctx.moveTo(nowX, top - 4); ctx.lineTo(nowX, bottom + 4); ctx.stroke();
+  // いまの線: 金の光の柱(拍に合わせて太く光る)
+  ctx.save();
+  ctx.shadowColor = COL.gold; ctx.shadowBlur = 10 + 30 * pulse;
+  const beam = ctx.createLinearGradient(0, top, 0, bottom);
+  beam.addColorStop(0, alpha(COL.gold, 0.2)); beam.addColorStop(0.5, "#fff1cf"); beam.addColorStop(1, alpha(COL.gold, 0.2));
+  ctx.fillStyle = beam; ctx.fillRect(nowX - 1.5 - 3 * pulse, top, 3 + 6 * pulse, bottom - top);
+  ctx.restore();
   ctx.fillStyle = COL.shu;
-  ctx.beginPath(); ctx.moveTo(nowX - 7, 0); ctx.lineTo(nowX + 7, 0); ctx.lineTo(nowX, 9); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(nowX - 8, 0); ctx.lineTo(nowX + 8, 0); ctx.lineTo(nowX, 10); ctx.fill();
 
-  // カウントイン
+  // カウントイン・始まる前
   if (S.state === "countin" && t < 0) {
-    ctx.fillStyle = "rgba(255,255,255,0.7)";
+    ctx.fillStyle = "rgba(8,5,16,0.6)";
     ctx.fillRect(labelW, 0, w - labelW, h);
-    // 数字が大きく飛び込んできて、少しずつ縮む
-    const frac = 1 - ((-t) % 1);                       // その数字になってからの割合 0〜1
+    const frac = 1 - ((-t) % 1);   // その数字になってからの割合 0〜1
     const sc = fx.enabled ? (frac < 0.15 ? 2.2 - 1.2 * (frac / 0.15) : 1 - 0.15 * (frac - 0.15)) : 1;
     ctx.save();
     ctx.translate((labelW + w) / 2, h / 2);
     ctx.scale(sc, sc);
     ctx.globalAlpha = fx.enabled ? Math.min(1, 1.6 - frac) : 1;
-    ctx.font = `900 ${Math.min(h * 0.6, 120)}px ${FONT}`;
+    ctx.font = `700 ${Math.min(h * 0.62, 130)}px ${FONT_FU}`;
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    ctx.lineJoin = "round"; ctx.lineWidth = 14; ctx.strokeStyle = "#ffffff";
-    ctx.strokeText(String(Math.ceil(-t)), 0, 0);
-    ctx.fillStyle = COL.shu;
-    ctx.fillText(String(Math.ceil(-t)), 0, 0);
+    glowText(ctx, ["一", "二", "三", "四", "五"][Math.ceil(-t) - 1] || String(Math.ceil(-t)), 0, 0, "#ffe6a6", COL.shu, 30);
     ctx.restore();
   } else if (S.state === "ready") {
-    ctx.fillStyle = "rgba(255,255,255,0.75)";
+    ctx.fillStyle = "rgba(8,5,16,0.55)";
     ctx.fillRect(labelW, 0, w - labelW, h);
-    message(ctx, w + labelW, h, `${chart.title} ・「▶ 開始」で始まります`, 20);
+    const cx = (labelW + w) / 2;
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.font = `700 ${Math.min(h * 0.3, 56)}px ${FONT_FU}`;
+    glowText(ctx, chart.title, cx, h * 0.42, "#ffe6a6", COL.gold, 22);
+    ctx.font = `15px ${FONT}`; ctx.fillStyle = COL.ink;
+    ctx.fillText(`${chart.mode} ・ ${instName()}と鞨鼓 ・「▶ 開始」で始まります`, cx, h * 0.72);
   }
 }
 
-// ---------------------------------------------------------------- 合竹・譜字のメーター(下)
+// ---------------------------------------------------------------- 合竹・譜字のメーター(下): 光の扇
 const meterGeom = { cx: 0, cy: 0, R: 0 };
 
 function drawMeter() {
@@ -554,11 +640,12 @@ function drawMeter() {
   const chords = S.choices;          // 笙は合竹、竜笛・篳篥は曲に出てくる譜字(低い順)
   const n = chords.length;
   // 左下(いまの合竹)・右下(次の合竹)の字と重ならない大きさ
-  const R = Math.max(60, Math.min(w * 0.32, h - 70, w / 2 - 230));
-  const cx = w / 2, cy = h - 22;
+  const R = Math.max(60, Math.min(w * 0.32, h - 74, w / 2 - 230));
+  const cx = w / 2, cy = h - 24;
   Object.assign(meterGeom, { cx, cy, R });
   const rIn = R * 0.3;
   const ang = (deg) => Math.PI + (deg / 180) * Math.PI;   // 0度 = 左
+  const pulse = fx.enabled && (S.state === "playing" || S.state === "countin") ? beatPulse(nowT()) : 0;
 
   if (inp.angle != null) needle = needle == null ? inp.angle : needle + (inp.angle - needle) * 0.35;
   const sw = S.switch;      // 持ち替えの間なら {to, start, end}
@@ -566,68 +653,98 @@ function drawMeter() {
   const target = (S.target && S.target.chord) || (sw && sw.to);
   const next = S.next && S.next.chord;
   const sel = inp.chord;
+  const sounding = S.sho_volume > 0;
 
-  // 扇形
+  // 扇の地(後光のような薄い光)
+  const aura = ctx.createRadialGradient(cx, cy, rIn, cx, cy, R * 1.25);
+  aura.addColorStop(0, alpha(COL.gold, 0.12 + 0.12 * pulse)); aura.addColorStop(1, alpha(COL.gold, 0));
+  ctx.fillStyle = aura; ctx.beginPath(); ctx.arc(cx, cy, R * 1.25, Math.PI, 2 * Math.PI); ctx.fill();
+
+  // 扇の骨と面
   for (let i = 0; i < n; i++) {
     const a0 = ang((i * 180) / n), a1 = ang(((i + 1) * 180) / n);
     const c = chords[i];
+    const isSel = c === sel, isTarget = c === target;
     ctx.beginPath();
     ctx.arc(cx, cy, R, a0, a1);
     ctx.arc(cx, cy, rIn, a1, a0, true);
     ctx.closePath();
-    let fill = i % 2 ? COL.sector : "#f7f3ea";
-    if (c === target) fill = alpha(COL.shu, 0.2);
-    if (c === sel) fill = c === target ? alpha(COL.ok, 0.45) : alpha(COL.gold, 0.4);
-    ctx.fillStyle = fill;
-    ctx.fill();
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = COL.line;
-    ctx.stroke();
-    if (c === target) {
-      ctx.lineWidth = 3; ctx.strokeStyle = COL.shu; ctx.stroke();
+    const g = ctx.createRadialGradient(cx, cy, rIn, cx, cy, R);
+    if (isSel) {
+      const c2 = isTarget ? COL.ok : COL.gold;
+      g.addColorStop(0, alpha(c2, 0.25)); g.addColorStop(1, alpha(c2, sounding ? 0.85 : 0.55));
+    } else if (isTarget) {
+      g.addColorStop(0, alpha(COL.shu, 0.1)); g.addColorStop(1, alpha(COL.shu, 0.4 + 0.25 * pulse));
+    } else {
+      g.addColorStop(0, i % 2 ? "rgba(46,32,64,0.85)" : "rgba(38,26,54,0.85)");
+      g.addColorStop(1, i % 2 ? "rgba(70,48,92,0.85)" : "rgba(60,40,80,0.85)");
+    }
+    ctx.save();
+    if (isSel && sounding) { ctx.shadowColor = isTarget ? COL.ok : COL.gold; ctx.shadowBlur = 24; }
+    ctx.fillStyle = g; ctx.fill();
+    ctx.restore();
+    ctx.lineWidth = 1; ctx.strokeStyle = alpha(COL.gold, 0.45); ctx.stroke();
+    if (isTarget) {
+      ctx.save(); ctx.shadowColor = COL.shu; ctx.shadowBlur = 14;
+      ctx.lineWidth = 2.5; ctx.strokeStyle = COL.shu; ctx.stroke(); ctx.restore();
     }
     // 字
     const am = (a0 + a1) / 2;
-    const lr = R + 26;
+    const lr = R + 30;
     const lx = cx + Math.cos(am) * lr, ly = cy + Math.sin(am) * lr;
     if (c === next) {
+      ctx.save(); ctx.shadowColor = COL.gold; ctx.shadowBlur = 14;
       ctx.beginPath(); ctx.arc(lx, ly, 19, 0, Math.PI * 2);
-      ctx.fillStyle = COL.gold; ctx.fill();
+      ctx.fillStyle = alpha(COL.gold, 0.85); ctx.fill(); ctx.restore();
     }
-    ctx.font = `${c === target ? "bold " : ""}${c.length > 1 ? 19 : 24}px ${FONT_FU}`;
+    ctx.font = `${isTarget ? "bold " : ""}${c.length > 1 ? 19 : 25}px ${FONT_FU}`;
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    ctx.fillStyle = c === target ? COL.shu : COL.ink;
-    ctx.fillText(c, lx, ly + 1);
+    if (isTarget) glowText(ctx, c, lx, ly + 1, "#ffd9c8", COL.shu, 12);
+    else if (c === next) { ctx.fillStyle = "#1a1120"; ctx.fillText(c, lx, ly + 1); }
+    else { ctx.fillStyle = COL.ink; ctx.fillText(c, lx, ly + 1); }
   }
-  // 外枠
+  // 外枠: 朱塗りの縁に金の細い線
+  ctx.save();
+  ctx.shadowColor = COL.shu; ctx.shadowBlur = 10 + 16 * pulse;
   ctx.beginPath(); ctx.arc(cx, cy, R + 8, Math.PI, 2 * Math.PI);
-  ctx.strokeStyle = alpha(COL.shu, 0.25); ctx.lineWidth = 2; ctx.stroke();
+  ctx.strokeStyle = "#a8301f"; ctx.lineWidth = 8; ctx.stroke();
+  ctx.restore();
+  for (const rr of [R + 3, R + 13]) {
+    ctx.beginPath(); ctx.arc(cx, cy, rr, Math.PI, 2 * Math.PI);
+    ctx.strokeStyle = COL.gold; ctx.lineWidth = 1.2; ctx.stroke();
+  }
 
   if (needle != null) {
     const a = ang(Math.max(0, Math.min(180, needle)));
-    // 握り具合: 針に沿って光る段
+    // 握り具合: 針に沿って灯る段
     const seg = 7;
     for (let k = 0; k < seg; k++) {
       const r0 = rIn + (R - rIn) * (k / seg) + 2, r1 = rIn + (R - rIn) * ((k + 1) / seg) - 2;
       const on = inp.volume >= (k + 0.5) / seg;
-      const da = 0.055;
+      const da = 0.05;
       ctx.beginPath();
       ctx.arc(cx, cy, r1, a - da, a + da);
       ctx.arc(cx, cy, r0, a + da, a - da, true);
       ctx.closePath();
-      ctx.fillStyle = on ? `hsl(${18 - k * 2}, ${60 + k * 4}%, ${72 - k * 5}%)` : "rgba(200,190,170,0.25)";
-      ctx.fill();
+      ctx.save();
+      if (on) { ctx.shadowColor = "#ffb347"; ctx.shadowBlur = 10; }
+      ctx.fillStyle = on ? `hsl(${42 - k * 5}, 95%, ${70 - k * 4}%)` : "rgba(255,255,255,0.06)";
+      ctx.fill(); ctx.restore();
     }
-    ctx.strokeStyle = COL.ink;
-    ctx.lineWidth = 3;
-    ctx.lineCap = "round";
-    ctx.beginPath();
-    ctx.moveTo(cx, cy);
-    ctx.lineTo(cx + Math.cos(a) * (R + 4), cy + Math.sin(a) * (R + 4));
-    ctx.stroke();
+    // 針: 光の筋
+    const tipX = cx + Math.cos(a) * (R + 6), tipY = cy + Math.sin(a) * (R + 6);
+    ctx.save();
+    ctx.shadowColor = sounding ? (S.matching ? COL.ok : COL.gold) : alpha(COL.gold, 0.5); ctx.shadowBlur = sounding ? 22 : 8;
+    const ng = ctx.createLinearGradient(cx, cy, tipX, tipY);
+    ng.addColorStop(0, COL.gold); ng.addColorStop(1, "#fffbe8");
+    ctx.strokeStyle = ng; ctx.lineWidth = 3.5; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(tipX, tipY); ctx.stroke();
+    ctx.beginPath(); ctx.arc(tipX, tipY, 4.5, 0, Math.PI * 2);
+    ctx.fillStyle = "#fffbe8"; ctx.fill();
+    ctx.restore();
   }
-  ctx.beginPath(); ctx.arc(cx, cy, 9, 0, Math.PI * 2);
-  ctx.fillStyle = inp.switch ? COL.gold : COL.ink; ctx.fill();
+  // 針の根元: 三つ巴の小さな鼓(スイッチを押している間は燃える)
+  drawDrum(ctx, cx, cy, 17, COL.shu, inp.switch ? 0.9 : 0.15 + 0.4 * pulse, 10);
 
   // 左下: いまの合竹と握り具合
   ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
@@ -637,20 +754,25 @@ function drawMeter() {
   const held = sw && S.sounding && S.sounding !== sel;
   ctx.fillText(held ? `いまの${unit()}(鳴っているのは「${S.sounding}」)`
     : volHeld ? `いまの${unit()}(手を離しても鳴り続けます)` : `いまの${unit()}`, 16, h - 104);
-  ctx.font = `bold 56px ${FONT_FU}`;
-  ctx.fillStyle = sel ? (sel === target ? COL.ok : COL.ink) : COL.muted;
-  ctx.fillText(sel || "—", 16, h - 46);
+  ctx.font = `bold 58px ${FONT_FU}`;
+  if (sel) glowText(ctx, sel, 16, h - 44, sel === target ? "#bff0cf" : "#fff1cf", sel === target ? COL.ok : COL.gold, sounding ? 20 : 6);
+  else { ctx.fillStyle = COL.muted; ctx.fillText("—", 16, h - 44); }
   ctx.font = `13px ${FONT}`;
   ctx.fillStyle = COL.muted;
-  ctx.fillText(inp.has_grip ? `握り ${Math.round(inp.volume * 100)}%` : "握り(センサーなし)", 16, h - 22);
-  roundRect(ctx, 100, h - 33, 110, 12, 6); ctx.fillStyle = COL.sector; ctx.fill();
+  ctx.fillText(inp.has_grip ? `握り ${Math.round(inp.volume * 100)}%` : "握り(センサーなし)", 16, h - 20);
+  roundRect(ctx, 100, h - 31, 110, 10, 5); ctx.fillStyle = "rgba(255,255,255,0.08)"; ctx.fill();
   if (volHeld) {   // 保っている音量(金)の上に、いまの握り(朱)
-    roundRect(ctx, 100, h - 33, 110 * S.sho_volume, 12, 6); ctx.fillStyle = COL.gold; ctx.fill();
+    roundRect(ctx, 100, h - 31, 110 * S.sho_volume, 10, 5); ctx.fillStyle = COL.gold; ctx.fill();
   }
-  roundRect(ctx, 100, h - 33, 110 * inp.volume, 12, 6); ctx.fillStyle = COL.shu; ctx.fill();
+  if (inp.volume > 0) {
+    ctx.save(); ctx.shadowColor = "#ff8a4a"; ctx.shadowBlur = 10;
+    const vg = ctx.createLinearGradient(100, 0, 210, 0);
+    vg.addColorStop(0, COL.shu); vg.addColorStop(1, "#ffd76a");
+    roundRect(ctx, 100, h - 31, 110 * inp.volume, 10, 5); ctx.fillStyle = vg; ctx.fill(); ctx.restore();
+  }
   if (inp.switch && S.settings.switch_mode !== "off") {
-    ctx.fillStyle = COL.gold; ctx.font = `bold 13px ${FONT}`;
-    ctx.fillText(S.settings.switch_mode === "hold" ? `スイッチ: ${unit()}を固定中` : "スイッチ: 押下", 16, h - 128);
+    ctx.font = `bold 13px ${FONT}`;
+    glowText(ctx, S.settings.switch_mode === "hold" ? `スイッチ: ${unit()}を固定中` : "スイッチ: 押下", 16, h - 128, COL.gold, COL.gold, 8);
   }
 
   // 右下: 次の合竹
@@ -659,40 +781,39 @@ function drawMeter() {
     ctx.textAlign = "right";
     ctx.fillStyle = COL.muted; ctx.font = `13px ${FONT}`;
     ctx.fillText(`次の${unit()}`, w - 16, h - 104);
-    ctx.font = `bold 56px ${FONT_FU}`; ctx.fillStyle = COL.gold;
-    ctx.fillText(next, w - 16, h - 46);
+    ctx.font = `bold 58px ${FONT_FU}`;
+    glowText(ctx, next, w - 16, h - 44, "#ffe6a6", COL.gold, 12);
     if (t != null && S.next) {
       ctx.font = `13px ${FONT}`; ctx.fillStyle = COL.muted;
-      ctx.fillText(`あと ${Math.max(0, S.next.start - t).toFixed(1)} 秒`, w - 16, h - 22);
+      ctx.fillText(`あと ${Math.max(0, S.next.start - t).toFixed(1)} 秒`, w - 16, h - 20);
     }
   }
   // 吹く楽器は握っている間だけ鳴る
   if (inp.has_grip && inp.volume <= 0 && !volHeld && inp.angle != null) {
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    ctx.font = `bold 15px ${FONT}`; ctx.fillStyle = COL.muted;
+    ctx.font = `bold 14px ${FONT}`; ctx.fillStyle = COL.ink;
     ctx.fillText(PERSONAL ? `メーターに触れている間(か Space を押している間)だけ${instName()}が鳴ります`
-      : S.link.sim ? `Space を押している間だけ${instName()}が鳴ります` : `握ると${instName()}が鳴ります`, cx, cy - rIn * 0.45);
+      : S.link.sim ? `Space を押している間だけ${instName()}が鳴ります` : `握ると${instName()}が鳴ります`, cx, cy - rIn * 0.5);
   }
   // 右上: いま吹いている楽器
   ctx.textAlign = "right"; ctx.textBaseline = "alphabetic";
-  ctx.font = `bold 26px ${FONT_FU}`; ctx.fillStyle = COL.ink;
-  ctx.fillText(instName(), w - 16, 36);
+  ctx.font = `bold 28px ${FONT_FU}`;
+  glowText(ctx, instName(), w - 16, 38, "#ffe6a6", COL.gold, 14);
   const nameW = ctx.measureText(instName()).width;
   ctx.font = `13px ${FONT}`; ctx.fillStyle = COL.muted;
-  ctx.fillText(S.instrument && S.instrument.key === "sho" ? "合竹を選んで吹く" : "譜字を選んで吹く", w - 24 - nameW, 33);
+  ctx.fillText(S.instrument && S.instrument.key === "sho" ? "合竹を選んで吹く" : "譜字を選んで吹く", w - 26 - nameW, 34);
   // 上: 合っているか
+  ctx.textAlign = "left"; ctx.font = `bold 17px ${FONT}`;
   if (S.state === "playing" && sw) {
-    ctx.textAlign = "left"; ctx.font = `bold 16px ${FONT}`;
     const ready = sel === sw.to;
-    ctx.fillStyle = ready ? COL.ok : COL.gold;
-    ctx.fillText(ready ? `◯「${sw.to}」の用意ができました` : `持ち替え →「${sw.to}」(手を離しても前の音が続きます)`, 16, 26);
+    glowText(ctx, ready ? `◯「${sw.to}」の用意ができました` : `持ち替え →「${sw.to}」(手を離しても前の音が続きます)`, 16, 28,
+             ready ? "#bff0cf" : "#ffe6a6", ready ? COL.ok : COL.gold, 10);
   } else if (S.state === "playing" && target) {
-    ctx.textAlign = "left"; ctx.font = `bold 16px ${FONT}`;
-    ctx.fillStyle = S.matching ? COL.ok : COL.shu;
-    ctx.fillText(S.matching ? "◯ 合っています" : `「${target}」にしてください`, 16, 26);
+    glowText(ctx, S.matching ? "◯ 合っています" : `「${target}」にしてください`, 16, 28,
+             S.matching ? "#bff0cf" : "#ffd0c4", S.matching ? COL.ok : COL.shu, 10);
   }
   if (inp.calibrating || inp.angle == null) {
-    ctx.fillStyle = "rgba(255,255,255,0.82)";
+    ctx.fillStyle = "rgba(8,5,16,0.82)";
     ctx.fillRect(0, 0, w, h);
     message(ctx, w, h * 0.55, inp.calibrating && Object.keys(inp.raw).length
       ? "0度を合わせています… まっすぐ構えて動かさないでください"
@@ -700,7 +821,7 @@ function drawMeter() {
   }
 }
 
-// ---------------------------------------------------------------- 足のレーン(左右)
+// ---------------------------------------------------------------- 足のレーン(左右): 光の柱と鼉太鼓
 function drawLane(lane) {
   const [ctx, w, h] = setup($("lane-" + lane));
   if (!S) return;
@@ -709,58 +830,58 @@ function drawLane(lane) {
   const r = Math.min(w * 0.3, 32);
   const cx = w / 2;
   const t = nowT();
+  const pulse = fx.enabled && (S.state === "playing" || S.state === "countin") ? beatPulse(t) : 0;
+  const fl = Math.max(0, 1 - (performance.now() - flashes[lane]) / 300);
+  const pressed = S.input.feet[lane];
 
-  // 上: 楽器の名前(落ちてくるノートはこの上を通る)
-  ctx.fillStyle = col;
-  ctx.font = `bold 22px ${FONT_FU}`;
+  // 光の柱: 的から上へ
+  const pillar = ctx.createLinearGradient(0, 0, 0, judgeY);
+  pillar.addColorStop(0, alpha(col, 0));
+  pillar.addColorStop(1, alpha(col, 0.18 + 0.3 * pulse + 0.4 * fl));
+  ctx.fillStyle = pillar; ctx.fillRect(cx - r * 1.1, 0, r * 2.2, judgeY);
+
+  // 上: 楽器の名前
+  ctx.font = `700 26px ${FONT_FU}`;
   ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
-  ctx.fillText("鞨鼓", cx, 34);
+  glowText(ctx, "鞨鼓", cx, 38, "#ffe6a6", COL.gold, 14);
 
-  // コンボの数(当てるたびに弾む。フィーバー中は金色)
+  // コンボの数(当てるたびに弾む。フィーバー中は金色に燃える)
   if (combo >= 3 && S.mode === "game") {
     const age = (performance.now() - comboAt) / 1000;
     const sc = 1 + 0.45 * Math.max(0, 1 - age / 0.18);
-    const size = Math.min(w * 0.42, 56);
+    const size = Math.min(w * 0.44, 58);
     ctx.save();
     ctx.translate(cx, h * 0.3);
     ctx.scale(sc, sc);
-    ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.lineJoin = "round";
-    ctx.font = `900 ${size}px ${FONT}`;
-    ctx.lineWidth = 8; ctx.strokeStyle = "#ffffff"; ctx.strokeText(String(combo), 0, 0);
-    ctx.fillStyle = fever() ? COL.gold : col; ctx.fillText(String(combo), 0, 0);
-    ctx.font = `bold 14px ${FONT}`;
-    ctx.fillStyle = fever() ? COL.gold : COL.muted;
-    ctx.fillText(fever() ? "コンボ・フィーバー" : "コンボ", 0, size * 0.66);
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.font = `700 ${size}px ${FONT_FU}`;
+    glowText(ctx, String(combo), 0, 0, "#ffffff", fever() ? "#ffb347" : col, fever() ? 30 : 18);
+    ctx.font = `bold 13px ${FONT}`;
+    glowText(ctx, fever() ? "コンボ・フィーバー" : "コンボ", 0, size * 0.66, fever() ? "#ffe6a6" : COL.ink, col, 6);
     ctx.restore();
   }
 
-  // 落ちてくるノート
+  // 落ちてくる玉(後ろに光の尾)
   if (chart && S.mode === "game" && t != null) {
     for (const n of chart.kakko) {
       if (n.lane !== lane) continue;
       const g = grades.get(n.id);
       if (g === "優" || g === "良") continue;
       const y = judgeY - ((n.t - t) / LEAD) * (judgeY - r);
-      if (y < -r || y > h + r) continue;
-      ctx.beginPath(); ctx.arc(cx, y, r * 0.86, 0, Math.PI * 2);
-      ctx.fillStyle = g === "不可" ? "#cfc9bf" : col;
-      ctx.fill();
-      ctx.fillStyle = "#fff";
-      ctx.font = `bold ${Math.round(r * 0.8)}px ${FONT_FU}`;
-      ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      ctx.fillText(n.sym === "片来" ? "片" : n.sym === "諸来" ? "諸" : n.sym, cx, y + 1);
+      if (y < -r * 3 || y > h + r) continue;
+      const rr = r * 0.82;
+      if (g !== "不可") {
+        const tail = ctx.createLinearGradient(0, y - rr * 3.2, 0, y);
+        tail.addColorStop(0, alpha(col, 0)); tail.addColorStop(1, alpha(col, 0.55));
+        ctx.fillStyle = tail;
+        ctx.beginPath(); ctx.moveTo(cx - rr * 0.7, y); ctx.lineTo(cx, y - rr * 3.2); ctx.lineTo(cx + rr * 0.7, y); ctx.fill();
+      }
+      drawOrb(ctx, cx, y, rr, col, n.sym, g === "不可");
     }
   }
-  // 判定の枠
-  const pressed = S.input.feet[lane];
-  const fl = Math.max(0, 1 - (performance.now() - flashes[lane]) / 250);
-  ctx.beginPath(); ctx.arc(cx, judgeY, r, 0, Math.PI * 2);
-  ctx.fillStyle = alpha(col, pressed ? 0.4 : 0.08 + 0.5 * fl);
-  ctx.fill();
-  ctx.lineWidth = 4;
-  ctx.strokeStyle = col;
-  ctx.stroke();
-  // 判定の文字
+  // 的: 鼉太鼓(叩くと炎が伸びる。フィーバー中はいつも燃えている)
+  drawDrum(ctx, cx, judgeY, r, col, Math.max(fl, pressed ? 1 : 0, fever() ? 0.6 : 0, pulse * 0.35));
+  // 判定の文字(派手な演出を切っているときだけ。入れているときは fx.js が出す)
   const now = performance.now();
   for (let i = effects.length - 1; i >= 0; i--) {
     const e = effects[i];
@@ -768,31 +889,33 @@ function drawLane(lane) {
     if (age >= 1) { effects.splice(i, 1); continue; }
     if (e.lane !== lane) continue;
     ctx.globalAlpha = 1 - age;
-    ctx.fillStyle = e.color;
     ctx.font = `bold ${Math.round(r * 0.9)}px ${FONT_FU}`;
     ctx.textAlign = "center";
-    ctx.fillText(e.text, cx, judgeY - r - 14 - age * 30);
+    glowText(ctx, e.text, cx, judgeY - r * 1.6 - 14 - age * 30, e.color, e.color, 10);
     ctx.globalAlpha = 1;
   }
-  // 踏む強さ(右端の細い棒)と閾値
-  const lv = S.input.foot_level[lane] || 0;
-  const bx = w - 9, by0 = 16, by1 = h - 16;
-  ctx.fillStyle = alpha(col, 0.15); ctx.fillRect(bx, by0, 4, by1 - by0);
-  ctx.fillStyle = col; ctx.fillRect(bx, by1 - (by1 - by0) * lv, 4, (by1 - by0) * lv);
-  const ty = by1 - (by1 - by0) * S.input.foot_threshold;
-  ctx.fillStyle = COL.ink; ctx.fillRect(bx - 3, ty - 1, 10, 2);
+  // 踏む強さ(右端の細い棒)と閾値(筐体のときだけ意味がある)
+  if (!PERSONAL) {
+    const lv = S.input.foot_level[lane] || 0;
+    const bx = w - 9, by0 = 16, by1 = h - 16;
+    ctx.fillStyle = alpha(col, 0.2); ctx.fillRect(bx, by0, 4, by1 - by0);
+    ctx.fillStyle = col; ctx.fillRect(bx, by1 - (by1 - by0) * lv, 4, (by1 - by0) * lv);
+    const ty = by1 - (by1 - by0) * S.input.foot_threshold;
+    ctx.fillStyle = COL.ink; ctx.fillRect(bx - 3, ty - 1, 10, 2);
+  }
   // 名前
-  ctx.fillStyle = col;
-  ctx.font = `bold 15px ${FONT}`;
+  const name = PERSONAL ? (lane === "left" ? "左(F)" : "右(J)") : (lane === "left" ? "左足(F)" : "右足(J)");
+  ctx.font = `bold 16px ${FONT}`;
   ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
-  ctx.fillText(PERSONAL ? (lane === "left" ? "左(F)" : "右(J)") : (lane === "left" ? "左足" : "右足"), cx, h - 12);
+  glowText(ctx, name, cx, h - 12, COL.ink, col, 8);
 }
 
 function frameFx() {
   const playing = S && (S.state === "playing" || S.state === "countin");
   const pulse = playing && fx.enabled ? beatPulse(nowT()) : 0;
   document.documentElement.style.setProperty("--beat", pulse.toFixed(3));
-  fx.petalRate = !S || !fx.enabled ? 0 : fever() ? 9 : playing ? 2.5 : S.state === "free" ? 1.2 : 0;
+  fx.petalRate = !S || !fx.enabled ? 0 : fever() ? 9 : playing ? 3 : S.state === "free" ? 1.5 : 0.8;
+  document.body.classList.toggle("fx-off", !fx.enabled);
   // 吹いている間は、針の先からきらきら(合っていれば緑と金で多めに)
   if (S && S.sho_volume > 0 && S.state !== "result" && S.state !== "loading") {
     const tip = needleTip();
@@ -801,6 +924,7 @@ function frameFx() {
       for (let i = 0; i < n; i++) fx.sparkle(tip[0], tip[1], S.matching ? (i % 2 ? COL.gold : COL.ok) : COL.shu);
     }
   }
+  scene.draw({ pulse, fever: !!fever() && fx.enabled, animate: fx.enabled });
   fx.draw();
 }
 
@@ -959,6 +1083,35 @@ for (const lane of ["left", "right"]) {
   });
   c.addEventListener("pointerup", up);
   c.addEventListener("pointercancel", up);
+}
+
+// 筐体で、鞨鼓の(足の)デバイスがまだないとき: F / J キーと、左右のレーンのクリックで鞨鼓を打つ
+const cabinetFeet = () => !PERSONAL && S && !S.link.sim && !dlg.open;
+const footDown = { left: false, right: false };
+function cabinetFoot(lane, down) {
+  if (footDown[lane] === down) return;
+  footDown[lane] = down;
+  post("foot", { lane, down });
+}
+const FOOT_KEYS = { KeyF: "left", KeyJ: "right" };
+window.addEventListener("keydown", (e) => {
+  const lane = FOOT_KEYS[e.code];
+  if (!lane || !cabinetFeet() || e.repeat || e.target.tagName === "INPUT" || e.target.tagName === "SELECT") return;
+  cabinetFoot(lane, true);
+  e.preventDefault();
+});
+window.addEventListener("keyup", (e) => {
+  const lane = FOOT_KEYS[e.code];
+  if (lane && !PERSONAL) cabinetFoot(lane, false);
+});
+for (const lane of ["left", "right"]) {
+  const c = $("lane-" + lane);
+  c.addEventListener("pointerdown", (e) => {
+    if (!cabinetFeet()) return;
+    c.setPointerCapture(e.pointerId);
+    cabinetFoot(lane, true);
+  });
+  for (const ev of ["pointerup", "pointercancel"]) c.addEventListener(ev, () => { if (!PERSONAL) cabinetFoot(lane, false); });
 }
 
 // 音はユーザが触ったあとでないと出せない(ブラウザの決まり)ので、最初に触ったときに音を出せるようにする

@@ -5,8 +5,12 @@
     角度, 握る力, スイッチ, 左足, 右足        例) 93.5,1820,0,0,2400
 
 で、config.json の "fields" で並びを変えられる。"a=93.5 p=1820 s=0 l=0 r=2400" のような
-名前つきの行でもよい(名前は "aliases" で決める)。"cal"(0度合わせのボタン)と
-"thr"(足の閾値を決める筐体の可変抵抗)は、届けば使う。
+名前つきの行でもよい(名前は "aliases" で決める)。JSON の行もそのまま読める:
+
+    {"roll":0.63,"force":97.2,"fsrRaw":3111}   ← 笙などのデバイス。roll(-90〜90度)は傾き、force(0〜100)は握る力
+
+"cal"(0度合わせのボタン)と "thr"(足の閾値を決める筐体の可変抵抗)は、届けば使う。
+知らない名前の値(fsrRaw など)は、画面の「いまの値」に出すだけで使わない。
 """
 from __future__ import annotations
 
@@ -20,7 +24,8 @@ from gagaku.live import ChordMapper
 
 _NUM = r"[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?"
 _NUM_RE = re.compile(_NUM)
-_NAMED_RE = re.compile(rf"([A-Za-z_][A-Za-z_0-9]*)\s*[:=]\s*({_NUM})")
+# a=10 / a:10 / "a":10(JSON)。シリアルの読み始めで行の頭が欠けても、残りの値は読める
+_NAMED_RE = re.compile(rf"\"?([A-Za-z_][A-Za-z_0-9]*)\"?\s*[:=]\s*({_NUM})")
 
 
 class LineParser:
@@ -130,6 +135,9 @@ class InputProcessor:
                 self._has_grip = True
                 c = self.cfg
                 self.grip = _norm(values["grip"], c["grip_min"], c["grip_max"])
+            if "force" in values:   # 握る力を 0〜force_max(既定 100)で送るデバイス
+                self._has_grip = True
+                self.grip = _norm(values["force"], 0.0, self.cfg["force_max"])
             self._update_volume()
             for lane in ("left", "right"):
                 if lane in values:
