@@ -152,6 +152,20 @@ def make_server(game, host: str, port: int, store=None) -> ThreadingHTTPServer:
                 return self._error(str(e))
             self._json({"ok": True})
 
+    # そのポートが使えないとき(ほかのソフトが使っている・Windows が Hyper-V や WSL 用に予約しているなど。
+    # WinError 10013 / 10048)は、次の番号を順に試す。実際の番号は srv.server_address[1]
+    last = None
+    for p in range(port, port + 30):
+        try:
+            return _bind(host, p, Handler)
+        except OSError as e:
+            last = e
+            if p == port:
+                print(f"ポート {port} は使えないので、ほかの番号を探します({e})")
+    raise OSError(f"ポート {port}〜{port + 29} がどれも使えません。--http-port 9000 のように別の番号を指定してください") from last
+
+
+def _bind(host: str, port: int, Handler) -> ThreadingHTTPServer:
     if host in ("0.0.0.0", "::"):
         # IPv4 と IPv6 の両方で待つ。IPv4 だけだと、Windows で http://localhost/ を開いたとき
         # IPv6(::1)を先に試して 2 秒ほど待たされることがある
