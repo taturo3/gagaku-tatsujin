@@ -12,7 +12,7 @@ const STORE_KEY = "gagaku-tatsujin-settings";
 const DEFAULTS = {
   instrument: "sho", song: "etenraku_hyojo.gaku",
   chords: ["乞", "一", "工", "凢", "乙", "下", "十", "美", "行", "比"],
-  hysteresis: 0.15, hold: 0.1, switch_mode: "hold",
+  hysteresis: 0.15, hold: 0.03, switch_mode: "hold",
   grip_deadzone: 0.06, grip_curve: 0.7,
   great_window: 0.07, good_window: 0.15, grace: 0.3, switch_gap: 0.5, count_in: 3.0,
   input_latency_ms: 0, background_volume: 1.0, melody_level: 0.75,

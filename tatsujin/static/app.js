@@ -3,7 +3,7 @@
 //   /cabinet  筐体(センサー)で演奏する。サーバーから 30 回/秒 届く状態(/events)を描き、音は PC のスピーカーから
 import { LocalGame } from "./engine.js";
 import { FX } from "./fx.js";
-import { Scene } from "./scene.js";
+import { Scene, drawGiboshi } from "./scene.js";
 
 const PERSONAL = !location.pathname.startsWith("/cabinet");
 const engine = PERSONAL ? new LocalGame() : null;
@@ -462,6 +462,101 @@ function drawDrum(ctx, x, y, r, col, heat, flames = 14) {
   ctx.restore();
 }
 
+// 鼉太鼓(舞楽の舞台の両脇の大太鼓): 朱の火焔の枠に、色とりどりの雲の渦。金の縁に歯形、鼓面に三つ巴。
+// 左は青・緑・赤の輪に黒の巴、右は金に黒の巴。枠と雲は大きさが変わったときだけ描き直す
+const dadaikoCache = {};
+function dadaikoFrame(r, side) {
+  const dpr = window.devicePixelRatio || 1;
+  const key = `${Math.round(r)}:${dpr}`;
+  if (dadaikoCache[side] && dadaikoCache[side].key === key) return dadaikoCache[side];
+  const F = r * 1.75, W = Math.ceil(F * 2 + 18), H = Math.ceil(F * 2.75 + 18);
+  const cv = document.createElement("canvas");
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  const ctx = cv.getContext("2d");
+  ctx.scale(dpr, dpr);
+  const cx = W / 2, cy = H - F - 9, T = cy - F * 1.62;
+  const outline = () => {   // 上がとがった宝珠の形
+    ctx.beginPath(); ctx.moveTo(cx, T);
+    ctx.bezierCurveTo(cx + F * 0.3, cy - F * 1.3, cx + F, cy - F, cx + F, cy);
+    ctx.arc(cx, cy, F, 0, Math.PI, false);
+    ctx.bezierCurveTo(cx - F, cy - F, cx - F * 0.3, cy - F * 1.3, cx, T);
+    ctx.closePath();
+  };
+  // 火焔のふち(朱の玉を連ねて、炎のぎざぎざに)
+  outline(); ctx.setLineDash([0, 8]); ctx.lineCap = "round"; ctx.lineWidth = 10; ctx.strokeStyle = "#c8302a"; ctx.stroke();
+  ctx.setLineDash([]);
+  outline();
+  const body = ctx.createRadialGradient(cx, cy, r, cx, cy, F * 1.7);
+  body.addColorStop(0, "#e24a30"); body.addColorStop(1, "#a6221a");
+  ctx.fillStyle = body; ctx.fill();
+  // 雲の渦: 青・緑・金・赤・水色・紫の丸に白い渦巻き
+  ctx.save(); outline(); ctx.clip();
+  const pal = ["#2f6fd0", "#2e9a5a", "#e8b030", "#d8402c", "#3aa6c8", "#7a48b0"];
+  const step = r * 0.46;
+  let k = 0;
+  for (let y = T; y < cy + F + step; y += step * 0.86) {
+    for (let x = cx - F - step + ((Math.round((y - T) / (step * 0.86)) % 2) * step) / 2; x < cx + F + step; x += step) {
+      k++;
+      if (Math.hypot(x - cx, y - cy) < r * 1.28) continue;   // 鼓面のまわりは空ける
+      const c = pal[(k * 5 + Math.round(y)) % pal.length], cr = step * 0.5;
+      ctx.beginPath(); ctx.arc(x, y, cr, 0, Math.PI * 2);
+      ctx.fillStyle = c; ctx.fill();
+      ctx.lineWidth = 1; ctx.strokeStyle = "#f6d27a"; ctx.stroke();
+      ctx.beginPath();
+      for (let t = 0; t <= Math.PI * 3; t += 0.35) {
+        const rr = cr * 0.8 * (1 - t / (Math.PI * 3));
+        ctx.lineTo(x + Math.cos(t + k) * rr, y + Math.sin(t + k) * rr);
+      }
+      ctx.lineWidth = 1.3; ctx.strokeStyle = "rgba(255,255,255,0.9)"; ctx.stroke();
+    }
+  }
+  ctx.restore();
+  outline(); ctx.lineWidth = 2; ctx.strokeStyle = "#f2c860"; ctx.stroke();
+  // 先の宝珠
+  ctx.beginPath(); ctx.arc(cx, T + 4, r * 0.16, 0, Math.PI * 2);
+  ctx.fillStyle = "#f2c860"; ctx.fill();
+  return (dadaikoCache[side] = { key, cv, W, H, cx, cy });
+}
+
+function drawDadaiko(ctx, x, y, r, side, heat) {
+  const fr = dadaikoFrame(r, side);
+  ctx.save();
+  if (heat > 0.05) { ctx.shadowColor = "#ffd76a"; ctx.shadowBlur = 40 * heat; }
+  ctx.drawImage(fr.cv, x - fr.cx, y - fr.cy, fr.W, fr.H);
+  ctx.restore();
+  // 金の縁と歯形
+  ctx.save();
+  if (heat > 0.05) { ctx.shadowColor = "#fff0b0"; ctx.shadowBlur = 30 * heat; }
+  const rim = ctx.createRadialGradient(x - r * 0.4, y - r * 0.4, r * 0.2, x, y, r * 1.2);
+  rim.addColorStop(0, "#fff0b0"); rim.addColorStop(0.6, "#e6b440"); rim.addColorStop(1, "#a87418");
+  ctx.beginPath(); ctx.arc(x, y, r * 1.2, 0, Math.PI * 2); ctx.fillStyle = rim; ctx.fill();
+  ctx.restore();
+  ctx.strokeStyle = "rgba(110,70,10,0.75)"; ctx.lineWidth = 1.1;
+  for (let i = 0; i < 40; i++) {
+    const a = (i / 40) * Math.PI * 2;
+    ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * r * 0.95, y + Math.sin(a) * r * 0.95);
+    ctx.lineTo(x + Math.cos(a) * r * 1.17, y + Math.sin(a) * r * 1.17); ctx.stroke();
+  }
+  // 鼓面
+  if (side === "left") {
+    for (const [rr, c] of [[0.94, "#2f5fc8"], [0.84, "#2e9a5a"], [0.74, "#d23a2a"]]) {
+      ctx.beginPath(); ctx.arc(x, y, r * rr, 0, Math.PI * 2); ctx.fillStyle = c; ctx.fill();
+    }
+  }
+  const face = ctx.createRadialGradient(x - r * 0.25, y - r * 0.25, r * 0.1, x, y, r * 0.66);
+  face.addColorStop(0, "#ffe9a0"); face.addColorStop(1, "#d9a632");
+  ctx.beginPath(); ctx.arc(x, y, side === "left" ? r * 0.64 : r * 0.94, 0, Math.PI * 2); ctx.fillStyle = face; ctx.fill();
+  if (side !== "left") {
+    ctx.beginPath(); ctx.arc(x, y, r * 0.8, 0, Math.PI * 2);
+    ctx.lineWidth = 1.5; ctx.strokeStyle = "rgba(120,80,10,0.6)"; ctx.stroke();
+  }
+  drawTomoe(ctx, x, y, r * (side === "left" ? 0.52 : 0.62), "#1c130d", fx.enabled ? clock() * (0.3 + 4 * heat) : 0);
+  if (heat > 0.05) {   // 叩いた瞬間に白く光る
+    ctx.beginPath(); ctx.arc(x, y, r * 1.2, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(255,250,225,${0.45 * heat})`; ctx.fill();
+  }
+}
+
 // 光る玉(鞨鼓のノート)
 function drawOrb(ctx, x, y, r, col, sym, dim) {
   ctx.save();
@@ -566,7 +661,7 @@ function drawScore() {
       ctx.lineWidth = 1; ctx.strokeStyle = alpha(COL.line, 0.6); ctx.stroke();
     } else {
       const g = ctx.createLinearGradient(0, by, 0, by + bh);
-      g.addColorStop(0, "rgba(60,40,80,0.75)"); g.addColorStop(1, "rgba(30,20,44,0.75)");
+      g.addColorStop(0, "rgba(58,40,30,0.9)"); g.addColorStop(1, "rgba(28,20,15,0.9)");
       ctx.fillStyle = g; ctx.fill();
       ctx.lineWidth = 1.2; ctx.strokeStyle = alpha(COL.gold, 0.75); ctx.stroke();
     }
@@ -633,21 +728,97 @@ function drawScore() {
 // ---------------------------------------------------------------- 合竹・譜字のメーター(下): 光の扇
 const meterGeom = { cx: 0, cy: 0, R: 0 };
 
+// メーター(緑の敷物)を三方から囲む高欄: 朱の笠木と地覆の間に、白い板と朱の束。柱の頭に金の擬宝珠
+const FENCE = { top: 40, side: 28, rail: 14 };   // 上の柵の高さ・左右の柵の幅・上の柵の笠木の高さ(その上に擬宝珠)
+
+function fenceRun(ctx, len, thick) {   // 1 本の柵(長さ len、奥行き thick)。y = 0 が笠木の側
+  const red = "#c8302a", dark = "#7a1a12";
+  const kasagi = thick * 0.3, jifuku = thick * 0.2;
+  ctx.fillStyle = "#f4efe3"; ctx.fillRect(0, kasagi, len, thick - kasagi - jifuku);        // 白い板
+  ctx.fillStyle = red;
+  for (let x = 23; x < len - 10; x += 46) ctx.fillRect(x - 3, kasagi, 6, thick - kasagi - jifuku);   // 束
+  ctx.fillStyle = red; ctx.fillRect(0, 0, len, kasagi);                                        // 笠木
+  ctx.fillStyle = "rgba(255,190,160,0.55)"; ctx.fillRect(0, 0, len, 1.5);
+  ctx.fillStyle = dark; ctx.fillRect(0, kasagi - 1.5, len, 1.5);
+  ctx.fillStyle = red; ctx.fillRect(0, thick - jifuku, len, jifuku);                          // 地覆
+  ctx.fillStyle = dark; ctx.fillRect(0, thick - 1.5, len, 1.5);
+}
+
+function drawFence(ctx, W, H) {
+  const { top: T, side: SD, rail: RT } = FENCE;
+  // 敷物に落ちる柵の影
+  let g = ctx.createLinearGradient(0, T, 0, T + 16);
+  g.addColorStop(0, "rgba(0,0,0,0.35)"); g.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = g; ctx.fillRect(SD, T, W - 2 * SD, 16);
+  for (const [x0, x1] of [[SD, SD + 14], [W - SD, W - SD - 14]]) {
+    g = ctx.createLinearGradient(x0, 0, x1, 0);
+    g.addColorStop(0, "rgba(0,0,0,0.3)"); g.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = g; ctx.fillRect(Math.min(x0, x1), T, 14, H - T);
+  }
+  // 上の柵(横)
+  ctx.save(); ctx.translate(0, RT); fenceRun(ctx, W, T - RT); ctx.restore();
+  // 左右の柵(縦)。笠木を外側に
+  ctx.save(); ctx.translate(0, H); ctx.rotate(-Math.PI / 2); fenceRun(ctx, H - T, SD); ctx.restore();
+  ctx.save(); ctx.translate(W, T); ctx.rotate(Math.PI / 2); fenceRun(ctx, H - T, SD); ctx.restore();
+  // 柱と擬宝珠: 四隅と、上の柵の途中
+  const post = (x, wide) => {
+    const pw = wide ? SD * 0.75 : 9;
+    ctx.fillStyle = "#c8302a"; ctx.fillRect(x - pw / 2, RT - 2, pw, T - RT + (wide ? 8 : 2));
+    ctx.fillStyle = "rgba(0,0,0,0.25)"; ctx.fillRect(x + pw / 2 - 2, RT - 2, 2, T - RT + (wide ? 8 : 2));
+    drawGiboshi(ctx, x, RT - 1, wide ? 6.5 : 5);
+  };
+  for (const f of [0.25, 0.5, 0.75]) post(W * f, false);
+  post(SD / 2, true); post(W - SD / 2, true);
+}
+
+// 緑の敷物の花菱(32px 角の繰り返し)
+let carpetPattern = null;
+function carpet(ctx) {
+  if (!carpetPattern) {
+    const t = document.createElement("canvas");
+    t.width = t.height = 32;
+    const c = t.getContext("2d");
+    c.fillStyle = "rgba(120,220,160,0.22)";
+    for (const [x, y, rx, ry] of [[16, 9, 3, 5], [16, 23, 3, 5], [9, 16, 5, 3], [23, 16, 5, 3]]) {
+      c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); c.fill();
+    }
+    for (const [x, y] of [[0, 0], [32, 0], [0, 32], [32, 32]]) { c.beginPath(); c.arc(x, y, 2, 0, Math.PI * 2); c.fill(); }
+    carpetPattern = ctx.createPattern(t, "repeat");
+  }
+  return carpetPattern;
+}
+
 function drawMeter() {
-  const [ctx, w, h] = setup($("meter"));
+  const [ctx, W0, H0] = setup($("meter"));
   if (!S) return;
+  // 枠は高欄そのもの: 柵の内側に緑の敷物を敷き、柵を立て、その内側にメーターを描く(柵の上は透けて舞台が見える)
+  const y0 = FENCE.rail + (FENCE.top - FENCE.rail) * 0.5;
+  const cg = ctx.createLinearGradient(0, y0, 0, H0);
+  cg.addColorStop(0, "#0f6a3c"); cg.addColorStop(1, "#0b5530");
+  ctx.fillStyle = cg; ctx.fillRect(FENCE.side * 0.5, y0, W0 - FENCE.side, H0 - y0);
+  ctx.fillStyle = carpet(ctx); ctx.fillRect(FENCE.side * 0.5, y0, W0 - FENCE.side, H0 - y0);
+  drawFence(ctx, W0, H0);
+  ctx.save();
+  ctx.translate(FENCE.side, FENCE.top);
+  const w = W0 - FENCE.side * 2, h = H0 - FENCE.top;
+  ctx.beginPath(); ctx.rect(0, 0, w, h); ctx.clip();
   const inp = S.input;
   const chords = S.choices;          // 笙は合竹、竜笛・篳篥は曲に出てくる譜字(低い順)
   const n = chords.length;
   // 左下(いまの合竹)・右下(次の合竹)の字と重ならない大きさ
   const R = Math.max(60, Math.min(w * 0.32, h - 74, w / 2 - 230));
   const cx = w / 2, cy = h - 24;
-  Object.assign(meterGeom, { cx, cy, R });
+  Object.assign(meterGeom, { cx: cx + FENCE.side, cy: cy + FENCE.top, R });   // メーターのキャンバスの中での位置
   const rIn = R * 0.3;
   const ang = (deg) => Math.PI + (deg / 180) * Math.PI;   // 0度 = 左
   const pulse = fx.enabled && (S.state === "playing" || S.state === "countin") ? beatPulse(nowT()) : 0;
 
-  if (inp.angle != null) needle = needle == null ? inp.angle : needle + (inp.angle - needle) * 0.35;
+  // 針: 画面の操作(マウス・タッチ・キー)はそのまま追う。筐体のセンサーは 30 回/秒で届くので、ごく短くならして動かす
+  if (inp.angle != null) {
+    const now = performance.now(), dt = Math.min(0.1, (now - (drawMeter.lastT || now)) / 1000);
+    drawMeter.lastT = now;
+    needle = needle == null || PERSONAL ? inp.angle : needle + (inp.angle - needle) * (1 - Math.exp(-dt / 0.025));
+  }
   const sw = S.switch;      // 持ち替えの間なら {to, start, end}
   // 持ち替えの間は、移る先の合竹を朱の枠で示す(合わせられたら緑)
   const target = (S.target && S.target.chord) || (sw && sw.to);
@@ -657,7 +828,7 @@ function drawMeter() {
 
   // 扇の地(後光のような薄い光)
   const aura = ctx.createRadialGradient(cx, cy, rIn, cx, cy, R * 1.25);
-  aura.addColorStop(0, alpha(COL.gold, 0.12 + 0.12 * pulse)); aura.addColorStop(1, alpha(COL.gold, 0));
+  aura.addColorStop(0, alpha("#ffd76a", 0.18 + 0.2 * pulse)); aura.addColorStop(1, alpha("#ffd76a", 0));
   ctx.fillStyle = aura; ctx.beginPath(); ctx.arc(cx, cy, R * 1.25, Math.PI, 2 * Math.PI); ctx.fill();
 
   // 扇の骨と面
@@ -670,20 +841,20 @@ function drawMeter() {
     ctx.arc(cx, cy, rIn, a1, a0, true);
     ctx.closePath();
     const g = ctx.createRadialGradient(cx, cy, rIn, cx, cy, R);
-    if (isSel) {
-      const c2 = isTarget ? COL.ok : COL.gold;
-      g.addColorStop(0, alpha(c2, 0.25)); g.addColorStop(1, alpha(c2, sounding ? 0.85 : 0.55));
+    if (isSel) {   // 選んでいる面: 金箔(合っていれば緑青)
+      if (isTarget) { g.addColorStop(0, "#d8f2e0"); g.addColorStop(1, sounding ? "#4fc285" : "#8fd6ad"); }
+      else { g.addColorStop(0, "#fff3c8"); g.addColorStop(1, sounding ? "#e6b030" : "#f0cf72"); }
     } else if (isTarget) {
-      g.addColorStop(0, alpha(COL.shu, 0.1)); g.addColorStop(1, alpha(COL.shu, 0.4 + 0.25 * pulse));
-    } else {
-      g.addColorStop(0, i % 2 ? "rgba(46,32,64,0.85)" : "rgba(38,26,54,0.85)");
-      g.addColorStop(1, i % 2 ? "rgba(70,48,92,0.85)" : "rgba(60,40,80,0.85)");
+      g.addColorStop(0, "#fbe6dc"); g.addColorStop(1, `rgba(226,110,90,${0.55 + 0.3 * pulse})`);
+    } else {   // 扇の地紙: 白地に、ところどころ金
+      g.addColorStop(0, i % 2 ? "#f3e9d2" : "#fbf5e6");
+      g.addColorStop(1, i % 2 ? "#efe0bd" : "#f7edd5");
     }
     ctx.save();
     if (isSel && sounding) { ctx.shadowColor = isTarget ? COL.ok : COL.gold; ctx.shadowBlur = 24; }
     ctx.fillStyle = g; ctx.fill();
     ctx.restore();
-    ctx.lineWidth = 1; ctx.strokeStyle = alpha(COL.gold, 0.45); ctx.stroke();
+    ctx.lineWidth = 1.4; ctx.strokeStyle = "#b8862b"; ctx.stroke();   // 金の骨
     if (isTarget) {
       ctx.save(); ctx.shadowColor = COL.shu; ctx.shadowBlur = 14;
       ctx.lineWidth = 2.5; ctx.strokeStyle = COL.shu; ctx.stroke(); ctx.restore();
@@ -728,23 +899,26 @@ function drawMeter() {
       ctx.closePath();
       ctx.save();
       if (on) { ctx.shadowColor = "#ffb347"; ctx.shadowBlur = 10; }
-      ctx.fillStyle = on ? `hsl(${42 - k * 5}, 95%, ${70 - k * 4}%)` : "rgba(255,255,255,0.06)";
+      ctx.fillStyle = on ? `hsl(${30 - k * 4}, 90%, ${58 - k * 3}%)` : "rgba(140,100,40,0.13)";
       ctx.fill(); ctx.restore();
     }
     // 針: 光の筋
     const tipX = cx + Math.cos(a) * (R + 6), tipY = cy + Math.sin(a) * (R + 6);
     ctx.save();
-    ctx.shadowColor = sounding ? (S.matching ? COL.ok : COL.gold) : alpha(COL.gold, 0.5); ctx.shadowBlur = sounding ? 22 : 8;
-    const ng = ctx.createLinearGradient(cx, cy, tipX, tipY);
-    ng.addColorStop(0, COL.gold); ng.addColorStop(1, "#fffbe8");
-    ctx.strokeStyle = ng; ctx.lineWidth = 3.5; ctx.lineCap = "round";
+    // 針: 黒漆に金の縁、先に朱の玉。鳴っている間は光る
+    ctx.shadowColor = sounding ? (S.matching ? COL.ok : "#ffd76a") : "rgba(0,0,0,0.4)"; ctx.shadowBlur = sounding ? 20 : 4;
+    ctx.lineCap = "round";
+    ctx.strokeStyle = "#e0b040"; ctx.lineWidth = 6;
     ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(tipX, tipY); ctx.stroke();
-    ctx.beginPath(); ctx.arc(tipX, tipY, 4.5, 0, Math.PI * 2);
-    ctx.fillStyle = "#fffbe8"; ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = "#1c130d"; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(tipX, tipY); ctx.stroke();
+    ctx.beginPath(); ctx.arc(tipX, tipY, 5, 0, Math.PI * 2);
+    ctx.fillStyle = "#d23a2a"; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = "#f2c860"; ctx.stroke();
     ctx.restore();
   }
   // 針の根元: 三つ巴の小さな鼓(スイッチを押している間は燃える)
-  drawDrum(ctx, cx, cy, 17, COL.shu, inp.switch ? 0.9 : 0.15 + 0.4 * pulse, 10);
+  drawDadaiko(ctx, cx, cy, 14, "right", inp.switch ? 0.9 : 0.2 * pulse);
 
   // 左下: いまの合竹と握り具合
   ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
@@ -791,9 +965,14 @@ function drawMeter() {
   // 吹く楽器は握っている間だけ鳴る
   if (inp.has_grip && inp.volume <= 0 && !volHeld && inp.angle != null) {
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    ctx.font = `bold 14px ${FONT}`; ctx.fillStyle = COL.ink;
-    ctx.fillText(PERSONAL ? `メーターに触れている間(か Space を押している間)だけ${instName()}が鳴ります`
-      : S.link.sim ? `Space を押している間だけ${instName()}が鳴ります` : `握ると${instName()}が鳴ります`, cx, cy - rIn * 0.5);
+    ctx.font = `bold 14px ${FONT}`;
+    const hint = PERSONAL ? `メーターに触れている間(か Space を押している間)だけ${instName()}が鳴ります`
+      : S.link.sim ? `Space を押している間だけ${instName()}が鳴ります` : `握ると${instName()}が鳴ります`;
+    const hw = ctx.measureText(hint).width + 24, hy = cy - rIn * 0.5 - 52;
+    roundRect(ctx, cx - hw / 2, hy - 15, hw, 30, 15);   // 白い扇の上でも読めるよう、黒漆の札に
+    ctx.fillStyle = "rgba(28,19,13,0.85)"; ctx.fill();
+    ctx.lineWidth = 1; ctx.strokeStyle = "rgba(224,176,64,0.8)"; ctx.stroke();
+    ctx.fillStyle = COL.ink; ctx.fillText(hint, cx, hy + 1);
   }
   // 右上: いま吹いている楽器
   ctx.textAlign = "right"; ctx.textBaseline = "alphabetic";
@@ -819,6 +998,7 @@ function drawMeter() {
       ? "0度を合わせています… まっすぐ構えて動かさないでください"
       : "傾きのデータを待っています(マイコンの接続を確かめてください)", 17);
   }
+  ctx.restore();
 }
 
 // ---------------------------------------------------------------- 足のレーン(左右): 光の柱と鼉太鼓
@@ -827,7 +1007,7 @@ function drawLane(lane) {
   if (!S) return;
   const col = lane === "left" ? COL.left : COL.right;
   const judgeY = h * 0.84;
-  const r = Math.min(w * 0.3, 32);
+  const r = Math.max(14, Math.min(w * 0.26, (w / 2 - 8) / 1.75, 38));
   const cx = w / 2;
   const t = nowT();
   const pulse = fx.enabled && (S.state === "playing" || S.state === "countin") ? beatPulse(t) : 0;
@@ -861,6 +1041,9 @@ function drawLane(lane) {
     ctx.restore();
   }
 
+  // 的: 鼉太鼓(叩くと光って巴が回る。フィーバー中はいつも輝く)
+  drawDadaiko(ctx, cx, judgeY, r, lane, Math.max(fl, S.input.feet[lane] ? 1 : 0, fever() ? 0.5 : 0, pulse * 0.3));
+
   // 落ちてくる玉(後ろに光の尾)
   if (chart && S.mode === "game" && t != null) {
     for (const n of chart.kakko) {
@@ -869,7 +1052,7 @@ function drawLane(lane) {
       if (g === "優" || g === "良") continue;
       const y = judgeY - ((n.t - t) / LEAD) * (judgeY - r);
       if (y < -r * 3 || y > h + r) continue;
-      const rr = r * 0.82;
+      const rr = Math.min(r * 0.7, 26);
       if (g !== "不可") {
         const tail = ctx.createLinearGradient(0, y - rr * 3.2, 0, y);
         tail.addColorStop(0, alpha(col, 0)); tail.addColorStop(1, alpha(col, 0.55));
@@ -879,8 +1062,6 @@ function drawLane(lane) {
       drawOrb(ctx, cx, y, rr, col, n.sym, g === "不可");
     }
   }
-  // 的: 鼉太鼓(叩くと炎が伸びる。フィーバー中はいつも燃えている)
-  drawDrum(ctx, cx, judgeY, r, col, Math.max(fl, pressed ? 1 : 0, fever() ? 0.6 : 0, pulse * 0.35));
   // 判定の文字(派手な演出を切っているときだけ。入れているときは fx.js が出す)
   const now = performance.now();
   for (let i = effects.length - 1; i >= 0; i--) {
@@ -998,7 +1179,7 @@ const simOn = () => S && S.link.sim && !dlg.open;
 function simSend(force = false) {
   if (PERSONAL) force = true;   // この端末の中で処理するので、間引かずにすぐ伝える
   const now = performance.now();
-  if (!force && now - sim.sentAt < 33) { sim.dirty = true; return; }
+  if (!force && now - sim.sentAt < 16) { sim.dirty = true; return; }
   sim.sentAt = now; sim.dirty = false;
   post("sim", { angle: sim.angle, grip: sim.grip, switch: sim.switch, left: sim.left, right: sim.right });
 }

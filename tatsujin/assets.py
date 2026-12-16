@@ -26,7 +26,7 @@ from gagaku.live import LEVEL, TABLE_SIZE, _pipe_table, chord_pipes
 from gagaku.instruments import SHO_PIPES, hz
 
 from . import wind
-from .song import PLAYABLE, list_songs, load_chart
+from .song import LIVE_ATTACK, LIVE_RELEASE, LIVE_SPREAD, LIVE_SWELL, PLAYABLE, list_songs, load_chart
 
 SR = synth.SR
 
@@ -131,8 +131,8 @@ def voice_bin(ch, cfg: dict) -> bytes:
                 chords[c] = [p for p, _ in chord_pipes(c, ch.mode)]
             except ValueError:
                 pass
-        meta.update(kind="sho", table_size=TABLE_SIZE, level=LEVEL, swell=1.5, spread=1.0,
-                    params=synth.SHO, pipes=pipes, chords=chords)
+        meta.update(kind="sho", table_size=TABLE_SIZE, level=LEVEL, swell=LIVE_SWELL, spread=LIVE_SPREAD,
+                    params=dict(synth.SHO, attack=LIVE_ATTACK, release=LIVE_RELEASE), pipes=pipes, chords=chords)
     else:
         lw = wind.LiveWind(me, reverb=0.0, seed=7)
         notes = {}
@@ -145,7 +145,7 @@ def voice_bin(ch, cfg: dict) -> bytes:
             notes[label] = {"freq": f, "high": bool(high), "table": tables[key]}
         noise = {k: b.add(f"noise_{k}", v) for k, v in lw._noise.items()}
         inst = instruments.INSTRUMENTS[me]
-        meta.update(kind=me, table_size=wind.TABLE, params=lw.P, notes=notes, noise=noise,
+        meta.update(kind=me, table_size=wind.TABLE, params=dict(lw.P, glide_time=wind.glide_time(me)), notes=notes, noise=noise,
                     noise_len=wind.NOISE, start_time=wind.START_TIME, swell_time=wind.SWELL_TIME,
                     pan=[float(np.cos((inst.pan + 1) * np.pi / 4)), float(np.sin((inst.pan + 1) * np.pi / 4))])
     return b.pack(meta)

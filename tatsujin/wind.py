@@ -24,6 +24,7 @@ SR = synth.SR
 TABLE = 2048
 NOISE = 1 << 17            # 息の音などの繰り返しの長さ(約 3 秒。スペクトルで作るので継ぎ目なくつながる)
 START_TIME = 0.45          # 吹き始めのすくい上げの秒数(譜面の合成より短くして、遅れて聞こえないように)
+GLIDE_MAX = 0.1            # 譜字が替わるときに高さが移る秒数の上限(篳篥の塩梅 0.2 秒は、手の動きに遅れて聞こえる)
 SWELL_TIME = 1.5           # 吹き込むにつれて膨らみきるまでの秒数
 KINDS = ("ryuteki", "hichiriki")
 
@@ -87,10 +88,16 @@ def hichiriki_table(f0: float) -> np.ndarray:
     return np.append(t, t[0])
 
 
+def glide_time(kind: str) -> float:
+    """リアルタイムで譜字が替わるときに、高さが移る秒数。"""
+    P = synth.RYUTEKI if kind == "ryuteki" else synth.HICHIRIKI
+    return min(P["glide_time"], GLIDE_MAX)
+
+
 def _glide(kind: str, interval: float) -> np.ndarray:
     """前の音(新しい音から interval セント下)から新しい音へ移る、高さのずれ(セント)のカーブ。"""
     P = synth.RYUTEKI if kind == "ryuteki" else synth.HICHIRIKI
-    g = synth._n(P["glide_time"])
+    g = synth._n(glide_time(kind))
     if g < 2 or interval == 0:
         return np.zeros(0)
     x = np.linspace(0, 1, g)
@@ -262,7 +269,7 @@ class LiveWind:
             frac = pos - i
             tone = self._table[i] + (self._table[i + 1] - self._table[i]) * frac
             if self._prev_table is not None:   # 前の音色から移る(移る時間と同じ長さで)
-                g = max(1, synth._n(P["glide_time"]))
+                g = max(1, synth._n(glide_time(self.kind)))
                 x = np.clip(self._xf + np.arange(n) / g, 0, 1)
                 old = self._prev_table[i] + (self._prev_table[i + 1] - self._prev_table[i]) * frac
                 tone = old + (tone - old) * x

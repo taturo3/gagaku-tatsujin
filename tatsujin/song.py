@@ -112,10 +112,21 @@ def _stereo_reverb(w: np.ndarray, pan: float, reverb: float, irs) -> np.ndarray:
     return out[: (loud[-1] + 1 if len(loud) else 1)].astype(np.float32)
 
 
+# リアルタイムの笙の手移り: 譜面の合成より詰めて、手の動きにすぐ応える。
+#   spread: 新しい竹が加わる遅れ(譜面の合成の 1 = 0.02〜0.14 秒 → 0.005〜0.035 秒)
+#   attack / release: 加わる竹の立ち上がり・消える竹の消え際(譜面の合成は 0.07 / 0.08 秒)
+#   swell: 合竹の頭が弱く、膨らみきるまでの秒数
+LIVE_SPREAD = 0.25
+LIVE_SWELL = 0.9
+LIVE_ATTACK = 0.03
+LIVE_RELEASE = 0.04
+
+
 def make_live(instrument: str, reverb: float = 0.0, block: int = 512, seed: int | None = None):
     """吹く楽器のリアルタイムの音源。"""
     if instrument == "sho":
-        return LiveSho(reverb=reverb, block=block, seed=seed)
+        return LiveSho(reverb=reverb, block=block, seed=seed, spread=LIVE_SPREAD, swell=LIVE_SWELL,
+                       attack=LIVE_ATTACK, release=LIVE_RELEASE)
     return wind.LiveWind(instrument, reverb=reverb, block=block, seed=seed)
 
 
@@ -193,8 +204,9 @@ def load_chart(name: str, cfg: dict, progress=None) -> Chart:
     if me not in parts:
         raise ValueError(f"{name} には{PLAYABLE[me]}のパートがありません")
 
-    # 合成の数値(synth の調整値)も鍵に含め、音作りを変えたら作り直す
-    key = hashlib.sha1(json.dumps([CACHE_VERSION, text, me, gain, reverb, synth.PARAMS], sort_keys=True,
+    # 合成の数値(synth の調整値)と調弦表(tunings.json)も鍵に含め、音作りや調弦を変えたら作り直す
+    tunings = (Path(instruments.__file__).with_name("tunings.json")).read_text(encoding="utf-8")
+    key = hashlib.sha1(json.dumps([CACHE_VERSION, text, me, gain, reverb, synth.PARAMS, tunings], sort_keys=True,
                                   ensure_ascii=False).encode()).hexdigest()[:16]
     cache = CACHE_DIR / f"{path.stem}_{me}_{key}.npz"
     step = lambda f: progress and progress(f)

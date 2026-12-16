@@ -245,114 +245,117 @@ body.fever .lane.right { background: linear-gradient(180deg, #fff6dc, var(--righ
 }
 .result .comment { font-family: var(--font-fu); font-size: 20px; color: var(--shu); margin: 10px 0 0; font-weight: 700; }
 
-/* ================================================================ 夜の舞楽
-   後ろは背景の情景(#bg: 夜空・満月・瑞雲・篝火・火の粉。scene.js)。その上に黒漆のパネルが浮かび、
-   四隅に金具、縁に金と朱。文字は明るく、鳴らすべきもの・鳴っているものが光る */
+/* ================================================================ 舞楽の舞台
+   後ろは背景の情景(#bg: 橙と黒の幔幕・朱の高欄と金の擬宝珠・緑の敷物・舞う金箔。scene.js)。
+   パネルは朱の高欄で囲み、上の角に金の擬宝珠。楽譜と鞨鼓は黒漆、メーターは緑の敷物の上の扇。
+   鞨鼓の的は両脇の鼉太鼓(app.js) */
 :root {
-  --paper: #120c1a;
-  --panel: #1a1222;
-  --sector: #2a1d36;
-  --line: #6b5634;
-  --ink: #f3e7cc;        /* 文字(明るい生成り) */
-  --muted: #a99a80;
-  --shu: #e0553e;        /* 朱(暗い地で映えるよう明るめ) */
-  --gold: #d9b25c;
-  --ok: #5fbf86;
-  --left: #4f86e8;       /* 瑠璃 */
-  --right: #e8505a;      /* 紅 */
+  --paper: #1c130d;
+  --panel: #1c130d;
+  --sector: #2c2018;
+  --line: #8a6a2a;
+  --ink: #f8eed6;
+  --muted: #cdbd98;
+  --shu: #d23a2a;
+  --gold: #e0b040;
+  --ok: #43c281;
+  --left: #3b74dc;
+  --right: #e2463a;
   color-scheme: dark;
 }
-body { background: #0b0a1e; color: var(--ink); }
+body { background: #e2701c; color: var(--ink); }
 #bg { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; }
 .bar, .stage { position: relative; z-index: 1; }
 .sim-help { z-index: 5; }
 
-/* 上の帯: 夜空に溶ける黒、金と朱の細い線 */
+/* 上の帯: 黒漆に、金と朱の線 */
 .bar {
-  background: linear-gradient(180deg, rgba(8, 6, 18, 0.92), rgba(18, 12, 30, 0.75));
-  border-bottom: 1px solid #d9b25c;
-  box-shadow: 0 2px 0 rgba(224, 85, 62, 0.8), 0 8px 24px rgba(0, 0, 0, 0.5);
+  background: linear-gradient(180deg, #24170f, #3a2416);
+  border-bottom: 2px solid #e0b040;
+  box-shadow: 0 3px 0 #c8302a, 0 8px 20px rgba(0, 0, 0, 0.45);
   color: var(--ink);
 }
 .bar h1 {
-  color: #ffe6a6;
-  font-weight: 700;
-  letter-spacing: 0.25em;
-  text-shadow: 0 0 12px rgba(255, 200, 100, 0.8), 0 0 28px rgba(224, 85, 62, 0.55);
+  color: #ffe08a; font-weight: 700; letter-spacing: 0.25em;
+  text-shadow: 0 0 10px rgba(255, 200, 90, 0.7), 2px 2px 0 #8a1a10;
   display: flex; align-items: center; gap: 8px;
 }
 .bar h1::before {
   content: ""; width: 32px; height: 32px; flex: none;
   background: url("favicon.svg") center / contain no-repeat;
-  filter: drop-shadow(0 0 6px rgba(255, 160, 80, 0.8));
+  filter: drop-shadow(0 0 4px rgba(255, 180, 80, 0.8));
 }
-.bar .live { color: #ffe6a6; font-size: 14px; text-shadow: 0 0 8px rgba(255, 200, 100, 0.6); }
-button { background: rgba(255, 255, 255, 0.06); color: var(--ink); border-color: rgba(217, 178, 92, 0.6); }
-button:hover { border-color: #ffe6a6; box-shadow: 0 0 10px rgba(255, 200, 100, 0.35); }
-button.primary {
-  background: linear-gradient(180deg, #e8603f, #a8301f);
-  border-color: #ffd27a; color: #fff;
-  box-shadow: 0 0 14px rgba(232, 96, 63, 0.6);
-}
-select { background: #1d1428; color: var(--ink); border-color: rgba(217, 178, 92, 0.6); }
-.seg button[aria-pressed="true"] { background: linear-gradient(180deg, #ffe08a, #c9a045); color: #1a1120; border-color: #ffe08a; }
-.chip { background: rgba(255, 255, 255, 0.08); color: var(--muted); }
+.bar .live { color: #ffe08a; font-size: 14px; text-shadow: 0 0 6px rgba(255, 200, 90, 0.5); }
+button { background: rgba(255, 255, 255, 0.07); color: var(--ink); border-color: rgba(224, 176, 64, 0.7); }
+button:hover { border-color: #ffe08a; box-shadow: 0 0 10px rgba(255, 200, 90, 0.4); }
+button.primary { background: linear-gradient(180deg, #e8503a, #b0261c); border-color: #ffe08a; color: #fff; box-shadow: 0 0 12px rgba(232, 80, 58, 0.6); }
+select { background: #2a1c12; color: var(--ink); border-color: rgba(224, 176, 64, 0.7); }
+.seg button[aria-pressed="true"] { background: linear-gradient(180deg, #ffe08a, #d9a632); color: #24170f; border-color: #ffe08a; }
+.chip { background: rgba(255, 255, 255, 0.1); color: var(--muted); }
 
-/* パネル: 黒漆に四隅の金具。拍に合わせて金色に光る */
-.stage { gap: 18px; padding: 18px; }
+/* パネル: 朱の高欄で囲み、上の角に金の擬宝珠 */
+.stage { gap: 26px; padding: 34px 26px 22px; }
 .panel, .lane {
-  border: 1px solid rgba(217, 178, 92, 0.55);
-  border-radius: 4px;
+  overflow: visible;
+  border: 2px solid #e0b040;
+  border-radius: 3px;
   box-shadow:
-    0 0 0 1px rgba(0, 0, 0, 0.6),
-    0 0 0 4px rgba(168, 48, 31, 0.75),
-    0 14px 34px rgba(0, 0, 0, 0.55),
-    0 0 calc(18px + var(--beat, 0) * 34px) rgba(255, 190, 90, calc(0.15 + var(--beat, 0) * 0.55));
+    0 0 0 6px #c8302a,
+    0 0 0 8px #7a1a12,
+    0 12px 26px rgba(0, 0, 0, 0.45),
+    0 0 calc(10px + var(--beat, 0) * 36px) rgba(255, 210, 100, calc(0.25 + var(--beat, 0) * 0.65));
 }
-.panel {
-  background: linear-gradient(#d9b25c,#d9b25c) top left / 22px 2px no-repeat, linear-gradient(#d9b25c,#d9b25c) top left / 2px 22px no-repeat, linear-gradient(#d9b25c,#d9b25c) top right / 22px 2px no-repeat, linear-gradient(#d9b25c,#d9b25c) top right / 2px 22px no-repeat, linear-gradient(#d9b25c,#d9b25c) bottom left / 22px 2px no-repeat, linear-gradient(#d9b25c,#d9b25c) bottom left / 2px 22px no-repeat, linear-gradient(#d9b25c,#d9b25c) bottom right / 22px 2px no-repeat, linear-gradient(#d9b25c,#d9b25c) bottom right / 2px 22px no-repeat, linear-gradient(180deg, rgba(26, 18, 38, 0.8), rgba(14, 10, 22, 0.86));
+.panel canvas, .lane canvas { border-radius: 2px; }
+.panel::before, .panel::after, .lane::before, .lane::after {
+  content: ""; position: absolute; top: -40px; width: 30px; height: 44px; z-index: 2; pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='44'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' x2='1'%3E%3Cstop offset='0' stop-color='%239a6c18'/%3E%3Cstop offset='.45' stop-color='%23ffe9a0'/%3E%3Cstop offset='1' stop-color='%23a87a1e'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='6' y='30' width='18' height='14' fill='%23c8302a'/%3E%3Crect x='9' y='25' width='12' height='6' fill='url(%23g)'/%3E%3Cpath d='M15 1 C16 6 25 10 24 17 C24 22 19 25 15 25 C11 25 6 22 6 17 C5 10 14 6 15 1 Z' fill='url(%23g)' stroke='%235a3c0a' stroke-opacity='.6'/%3E%3C/svg%3E") center / contain no-repeat;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.4));
 }
-
-/* 鞨鼓のレーン: 夜の闇に、瑠璃と紅の光 */
-.lane.left {
-  background: linear-gradient(#d9b25c,#d9b25c) top left / 22px 2px no-repeat, linear-gradient(#d9b25c,#d9b25c) top left / 2px 22px no-repeat, linear-gradient(#d9b25c,#d9b25c) top right / 22px 2px no-repeat, linear-gradient(#d9b25c,#d9b25c) top right / 2px 22px no-repeat, linear-gradient(#d9b25c,#d9b25c) bottom left / 22px 2px no-repeat, linear-gradient(#d9b25c,#d9b25c) bottom left / 2px 22px no-repeat, linear-gradient(#d9b25c,#d9b25c) bottom right / 22px 2px no-repeat, linear-gradient(#d9b25c,#d9b25c) bottom right / 2px 22px no-repeat, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28'%3E%3Cg fill='none' stroke='%23e8cf8f' stroke-opacity='0.07' stroke-width='1.2'%3E%3Ccircle cx='0' cy='0' r='14'/%3E%3Ccircle cx='28' cy='0' r='14'/%3E%3Ccircle cx='0' cy='28' r='14'/%3E%3Ccircle cx='28' cy='28' r='14'/%3E%3Ccircle cx='14' cy='14' r='14'/%3E%3C/g%3E%3C/svg%3E"),
-    linear-gradient(180deg, rgba(8, 12, 32, 0.92), rgba(16, 34, 84, 0.9));
+.panel::before, .lane::before { left: -21px; }
+.panel::after, .lane::after { right: -21px; }
+.score-panel {
+  background: linear-gradient(#e0b040,#e0b040) top left / 22px 2px no-repeat, linear-gradient(#e0b040,#e0b040) top left / 2px 22px no-repeat, linear-gradient(#e0b040,#e0b040) top right / 22px 2px no-repeat, linear-gradient(#e0b040,#e0b040) top right / 2px 22px no-repeat, linear-gradient(#e0b040,#e0b040) bottom left / 22px 2px no-repeat, linear-gradient(#e0b040,#e0b040) bottom left / 2px 22px no-repeat, linear-gradient(#e0b040,#e0b040) bottom right / 22px 2px no-repeat, linear-gradient(#e0b040,#e0b040) bottom right / 2px 22px no-repeat, linear-gradient(180deg, #2a1c13, #140d09);
 }
-.lane.right {
-  background: linear-gradient(#d9b25c,#d9b25c) top left / 22px 2px no-repeat, linear-gradient(#d9b25c,#d9b25c) top left / 2px 22px no-repeat, linear-gradient(#d9b25c,#d9b25c) top right / 22px 2px no-repeat, linear-gradient(#d9b25c,#d9b25c) top right / 2px 22px no-repeat, linear-gradient(#d9b25c,#d9b25c) bottom left / 22px 2px no-repeat, linear-gradient(#d9b25c,#d9b25c) bottom left / 2px 22px no-repeat, linear-gradient(#d9b25c,#d9b25c) bottom right / 22px 2px no-repeat, linear-gradient(#d9b25c,#d9b25c) bottom right / 2px 22px no-repeat, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28'%3E%3Cg fill='none' stroke='%23e8cf8f' stroke-opacity='0.07' stroke-width='1.2'%3E%3Ccircle cx='0' cy='0' r='14'/%3E%3Ccircle cx='28' cy='0' r='14'/%3E%3Ccircle cx='0' cy='28' r='14'/%3E%3Ccircle cx='28' cy='28' r='14'/%3E%3Ccircle cx='14' cy='14' r='14'/%3E%3C/g%3E%3C/svg%3E"),
-    linear-gradient(180deg, rgba(32, 8, 14, 0.92), rgba(84, 16, 28, 0.9));
+.meter-panel {
+  background: linear-gradient(#e0b040,#e0b040) top left / 22px 2px no-repeat, linear-gradient(#e0b040,#e0b040) top left / 2px 22px no-repeat, linear-gradient(#e0b040,#e0b040) top right / 22px 2px no-repeat, linear-gradient(#e0b040,#e0b040) top right / 2px 22px no-repeat, linear-gradient(#e0b040,#e0b040) bottom left / 22px 2px no-repeat, linear-gradient(#e0b040,#e0b040) bottom left / 2px 22px no-repeat, linear-gradient(#e0b040,#e0b040) bottom right / 22px 2px no-repeat, linear-gradient(#e0b040,#e0b040) bottom right / 2px 22px no-repeat, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cg fill='%2378dca0' fill-opacity='.22'%3E%3Cellipse cx='16' cy='9' rx='3' ry='5'/%3E%3Cellipse cx='16' cy='23' rx='3' ry='5'/%3E%3Cellipse cx='9' cy='16' rx='5' ry='3'/%3E%3Cellipse cx='23' cy='16' rx='5' ry='3'/%3E%3Ccircle cx='0' cy='0' r='2'/%3E%3Ccircle cx='32' cy='0' r='2'/%3E%3Ccircle cx='0' cy='32' r='2'/%3E%3Ccircle cx='32' cy='32' r='2'/%3E%3C/g%3E%3C/svg%3E"), linear-gradient(180deg, #0f6a3c, #0b5530);
+}
+.lane.left, .lane.right {
+  background: linear-gradient(#e0b040,#e0b040) top left / 22px 2px no-repeat, linear-gradient(#e0b040,#e0b040) top left / 2px 22px no-repeat, linear-gradient(#e0b040,#e0b040) top right / 22px 2px no-repeat, linear-gradient(#e0b040,#e0b040) top right / 2px 22px no-repeat, linear-gradient(#e0b040,#e0b040) bottom left / 22px 2px no-repeat, linear-gradient(#e0b040,#e0b040) bottom left / 2px 22px no-repeat, linear-gradient(#e0b040,#e0b040) bottom right / 22px 2px no-repeat, linear-gradient(#e0b040,#e0b040) bottom right / 2px 22px no-repeat, linear-gradient(180deg, #2a1c13, #140d09);
 }
 /* フィーバー: 金色の光に包まれる */
 body.fever .lane.left, body.fever .lane.right {
-  background: linear-gradient(#d9b25c,#d9b25c) top left / 22px 2px no-repeat, linear-gradient(#d9b25c,#d9b25c) top left / 2px 22px no-repeat, linear-gradient(#d9b25c,#d9b25c) top right / 22px 2px no-repeat, linear-gradient(#d9b25c,#d9b25c) top right / 2px 22px no-repeat, linear-gradient(#d9b25c,#d9b25c) bottom left / 22px 2px no-repeat, linear-gradient(#d9b25c,#d9b25c) bottom left / 2px 22px no-repeat, linear-gradient(#d9b25c,#d9b25c) bottom right / 22px 2px no-repeat, linear-gradient(#d9b25c,#d9b25c) bottom right / 2px 22px no-repeat, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28'%3E%3Cg fill='none' stroke='%23e8cf8f' stroke-opacity='0.07' stroke-width='1.2'%3E%3Ccircle cx='0' cy='0' r='14'/%3E%3Ccircle cx='28' cy='0' r='14'/%3E%3Ccircle cx='0' cy='28' r='14'/%3E%3Ccircle cx='28' cy='28' r='14'/%3E%3Ccircle cx='14' cy='14' r='14'/%3E%3C/g%3E%3C/svg%3E"),
-    linear-gradient(180deg, rgba(40, 24, 8, 0.9), rgba(140, 90, 20, 0.85));
-  animation: fever 0.8s ease-in-out infinite alternate;
+  background: linear-gradient(#e0b040,#e0b040) top left / 22px 2px no-repeat, linear-gradient(#e0b040,#e0b040) top left / 2px 22px no-repeat, linear-gradient(#e0b040,#e0b040) top right / 22px 2px no-repeat, linear-gradient(#e0b040,#e0b040) top right / 2px 22px no-repeat, linear-gradient(#e0b040,#e0b040) bottom left / 22px 2px no-repeat, linear-gradient(#e0b040,#e0b040) bottom left / 2px 22px no-repeat, linear-gradient(#e0b040,#e0b040) bottom right / 22px 2px no-repeat, linear-gradient(#e0b040,#e0b040) bottom right / 2px 22px no-repeat, linear-gradient(180deg, #4a3210, #8a6418);
+  animation: fever 0.7s ease-in-out infinite alternate;
 }
 @keyframes fever {
-  from { box-shadow: 0 0 0 4px rgba(168, 48, 31, 0.75), 0 0 18px rgba(255, 190, 90, 0.45); }
-  to   { box-shadow: 0 0 0 4px #ffd27a, 0 0 46px rgba(255, 190, 90, 0.95); }
+  from { box-shadow: 0 0 0 6px #c8302a, 0 0 0 8px #7a1a12, 0 0 16px rgba(255, 210, 100, 0.5); }
+  to   { box-shadow: 0 0 0 6px #ffd76a, 0 0 0 8px #c8302a, 0 0 48px rgba(255, 210, 100, 1); }
 }
 
-/* 重ねて出すもの・設定も夜の色に */
-.overlay { background: rgba(6, 4, 14, 0.6); }
+/* 重ねて出すもの・設定: 黒漆に金、朱の縁 */
+.overlay { background: rgba(28, 19, 13, 0.55); }
 .card {
-  background: linear-gradient(#d9b25c,#d9b25c) top left / 22px 2px no-repeat, linear-gradient(#d9b25c,#d9b25c) top left / 2px 22px no-repeat, linear-gradient(#d9b25c,#d9b25c) top right / 22px 2px no-repeat, linear-gradient(#d9b25c,#d9b25c) top right / 2px 22px no-repeat, linear-gradient(#d9b25c,#d9b25c) bottom left / 22px 2px no-repeat, linear-gradient(#d9b25c,#d9b25c) bottom left / 2px 22px no-repeat, linear-gradient(#d9b25c,#d9b25c) bottom right / 22px 2px no-repeat, linear-gradient(#d9b25c,#d9b25c) bottom right / 2px 22px no-repeat, linear-gradient(180deg, #221830, #140e1e);
+  background: linear-gradient(#e0b040,#e0b040) top left / 22px 2px no-repeat, linear-gradient(#e0b040,#e0b040) top left / 2px 22px no-repeat, linear-gradient(#e0b040,#e0b040) top right / 22px 2px no-repeat, linear-gradient(#e0b040,#e0b040) top right / 2px 22px no-repeat, linear-gradient(#e0b040,#e0b040) bottom left / 22px 2px no-repeat, linear-gradient(#e0b040,#e0b040) bottom left / 2px 22px no-repeat, linear-gradient(#e0b040,#e0b040) bottom right / 22px 2px no-repeat, linear-gradient(#e0b040,#e0b040) bottom right / 2px 22px no-repeat, linear-gradient(180deg, #2c1e14, #170f0a);
   color: var(--ink);
-  border: 1px solid rgba(217, 178, 92, 0.7);
-  box-shadow: 0 0 0 4px rgba(168, 48, 31, 0.8), 0 0 60px rgba(255, 190, 90, 0.35), 0 20px 50px rgba(0, 0, 0, 0.6);
+  border: 2px solid #e0b040;
+  box-shadow: 0 0 0 6px #c8302a, 0 0 0 8px #7a1a12, 0 0 60px rgba(255, 210, 100, 0.4), 0 20px 50px rgba(0, 0, 0, 0.55);
 }
-.result-title { color: #ffe6a6; }
-.points { color: #ffe6a6; font-family: var(--font-fu); text-shadow: 0 0 20px rgba(255, 190, 90, 0.9), 0 0 40px rgba(224, 85, 62, 0.6); }
+.result-title { color: #ffe08a; }
+.points { color: #ffe08a; font-family: var(--font-fu); text-shadow: 0 0 18px rgba(255, 200, 90, 0.9), 3px 3px 0 #8a1a10; }
 .points small { color: var(--ink); text-shadow: none; }
-.result .comment { color: #ffd0a8; text-shadow: 0 0 10px rgba(224, 85, 62, 0.7); }
-.stamp { background: rgba(255, 246, 230, 0.95); }
-.progress { background: rgba(255, 255, 255, 0.1); }
-#progress-bar { background: linear-gradient(90deg, #e0553e, #ffd76a); box-shadow: 0 0 10px rgba(255, 190, 90, 0.8); }
-dialog { background: #1d1428; color: var(--ink); border: 1px solid rgba(217, 178, 92, 0.7); }
-dialog::backdrop { background: rgba(6, 4, 14, 0.6); }
-.settings fieldset { border-color: rgba(217, 178, 92, 0.35); }
-.settings input[type="number"] { background: #120c1a; color: var(--ink); border-color: rgba(217, 178, 92, 0.5); }
-.sim-help { background: rgba(14, 10, 24, 0.88); border-color: rgba(217, 178, 92, 0.5); color: var(--muted); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4); }
-kbd { background: #2a1d36; color: var(--ink); border-color: rgba(217, 178, 92, 0.5); }
+.result .comment { color: #ffcf9a; text-shadow: 0 0 8px rgba(210, 58, 42, 0.8); }
+.stamp { background: rgba(255, 246, 230, 0.96); }
+.progress { background: rgba(255, 255, 255, 0.12); }
+#progress-bar { background: linear-gradient(90deg, #d23a2a, #ffd76a); box-shadow: 0 0 10px rgba(255, 200, 90, 0.8); }
+dialog { background: #24170f; color: var(--ink); border: 2px solid #e0b040; }
+dialog::backdrop { background: rgba(28, 19, 13, 0.55); }
+.settings fieldset { border-color: rgba(224, 176, 64, 0.4); }
+.settings input[type="number"] { background: #170f0a; color: var(--ink); border-color: rgba(224, 176, 64, 0.6); }
+.sim-help { background: rgba(28, 19, 13, 0.9); border-color: rgba(224, 176, 64, 0.6); color: var(--muted); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4); }
+kbd { background: #3a2416; color: var(--ink); border-color: rgba(224, 176, 64, 0.6); }
 
 body.fx-off .lane { animation: none !important; }
+.lane { position: relative; }
+.meter-panel::before, .meter-panel::after { display: none; }   /* 楽譜の枠とぶつかるので、メーターの上には立てない */
+/* メーター: 枠は canvas に描く高欄そのもの。CSS の枠・影・金具・敷物はなし(敷物も canvas が柵の内側にだけ敷く) */
+.meter-panel { background: transparent; border: none; border-radius: 0; box-shadow: none; }

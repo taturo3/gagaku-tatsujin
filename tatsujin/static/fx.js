@@ -215,8 +215,8 @@ export class FX {
       ctx.beginPath(); ctx.rect(a.left, a.top, a.width, a.height); ctx.clip();
       ctx.globalAlpha = x > outT ? 1 - (x - outT) / (1 - outT) : 1;
       const g = ctx.createLinearGradient(0, y - bh / 2, 0, y + bh / 2);
-      g.addColorStop(0, "rgba(46,26,64,0)"); g.addColorStop(0.18, "rgba(46,26,64,0.85)");
-      g.addColorStop(0.82, "rgba(46,26,64,0.85)"); g.addColorStop(1, "rgba(46,26,64,0)");
+      g.addColorStop(0, "rgba(28,19,13,0)"); g.addColorStop(0.18, "rgba(28,19,13,0.88)");
+      g.addColorStop(0.82, "rgba(28,19,13,0.88)"); g.addColorStop(1, "rgba(28,19,13,0)");
       ctx.globalAlpha *= x < inT ? x / inT : 1;
       ctx.fillStyle = g; ctx.fillRect(a.left, y - bh / 2, a.width, bh);
       ctx.fillStyle = "#c9a45a";   // 上下の金の細線
@@ -224,7 +224,7 @@ export class FX {
       const cx = a.left + a.width / 2;
       const size = Math.min(bh * 0.55, a.width / (b.text.length + 1));
       ctx.font = `700 ${size}px ${this.font}`;
-      ctx.lineWidth = size * 0.06; ctx.strokeStyle = "rgba(42,20,56,0.9)";
+      ctx.lineWidth = size * 0.06; ctx.strokeStyle = "rgba(120,30,20,0.9)";
       ctx.strokeText(b.text, cx + slide, y - (b.sub ? size * 0.12 : 0));
       ctx.shadowColor = b.color; ctx.shadowBlur = size * 0.4;
       ctx.fillStyle = b.color; ctx.fillText(b.text, cx + slide, y - (b.sub ? size * 0.12 : 0));

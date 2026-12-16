@@ -151,9 +151,13 @@ class LiveSho:
     """
 
     def __init__(self, reverb: float = 0.25, volume: float = 1.0, spread: float = 1.0,
-                 swell: float = 1.5, seed: int | None = None, block: int = 512):
+                 swell: float = 1.5, seed: int | None = None, block: int = 512,
+                 attack: float | None = None, release: float | None = None):
         self.reverb = reverb
         self.volume = volume
+        # 手移りで加わる竹の立ち上がり・消える竹の消え際(秒)。None なら synth.SHO の値(譜面の合成と同じ)
+        self.attack = attack
+        self.release = release
         self.spread = spread  # 手移りのずれの大きさ(1 = 1拍1秒の曲と同じ)
         self.swell = swell    # 合竹が替わってから息が膨らみきるまでの秒数
         self._rng = np.random.default_rng(seed)
@@ -217,7 +221,7 @@ class LiveSho:
         P = synth.SHO
         for key in self._current - keys:   # 離す指: 少し遅れて順に離れる
             v = self._voices[key]
-            v.target, v.rate = 0.0, 1 / synth._n(P["release"])
+            v.target, v.rate = 0.0, 1 / synth._n(P["release"] if self.release is None else self.release)
             v.delay = synth._n(rng.uniform(0.0, P["release_lag"]) * self.spread)
         for key in keys - self._current:   # 押さえる指: 順に加わる
             v = self._voices.get(key)
@@ -226,7 +230,7 @@ class LiveSho:
                     self._tables[key] = _pipe_table(*key)
                 v = self._voices[key] = _Voice(self._tables[key], hz(SHO_PIPES[key[0]], key[1]), rng)
             v.target = 1.0
-            v.rate = 1 / synth._n(P["attack_first"] if starting else P["attack"])
+            v.rate = 1 / synth._n(P["attack_first"] if starting else (P["attack"] if self.attack is None else self.attack))
             v.delay = synth._n(rng.uniform(0, 0.03) if starting
                                else rng.uniform(P["finger_min"], P["finger_max"]) * self.spread)
         if keys:
