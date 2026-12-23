@@ -8,6 +8,7 @@ import { Scene, drawGiboshi } from "./scene.js";
 const PERSONAL = !location.pathname.startsWith("/cabinet");
 const engine = PERSONAL ? new LocalGame() : null;
 window.tatsujin = engine;   // 確かめる・調べる用(ブラウザの開発者ツールから見られる)
+window.tatsujinDebug = () => ({ S, needle, combo, fx, shownCount: showResult.count || 0 });
 document.body.classList.toggle("personal", PERSONAL);
 
 const $ = (id) => document.getElementById(id);
@@ -255,7 +256,7 @@ function onState() {
   }
 
   // 曲・吹く楽器・持ち替えの間の長さが変わったら、譜面を読み直す
-  const key = S.song ? `${S.song.name}|${S.instrument.key}|${S.settings.switch_gap}` : null;
+  const key = S.song ? `${S.song.name}|${S.instrument.key}|${S.settings.switch_gap}|${S.settings.switch_gap_enabled}` : null;
   if (S.song && key !== chartKey && st !== "loading") {
     loadChart(key);
     if ($("song").value !== S.song.name) $("song").value = S.song.name;
@@ -314,9 +315,10 @@ function onState() {
   // 重ねて出すもの
   $("loading").hidden = st !== "loading";
   $("progress-bar").style.width = Math.round(S.progress * 100) + "%";
-  if (st === "result" && S.result && resultShownFor !== S.result) {
-    showResult(S.result);
-  }
+  // 結果は、中身で同じものかを見分けて 1 回だけ出す(筐体の画面では、状態が届くたびに
+  // 結果も新しく作り直されて届くので、物として比べると 30 回/秒 出し直してしまい、閉じても開き直す)
+  const resultKey = st === "result" && S.result ? JSON.stringify(S.result) : null;
+  if (resultKey && resultShownFor !== resultKey) showResult(S.result, resultKey);
   if (st !== "result") { $("result").hidden = true; resultShownFor = null; }
   $("sim-help").hidden = !S.link.sim;
   document.body.classList.toggle("sim", !!S.link.sim);
@@ -338,8 +340,9 @@ function fmt(v) { return v == null ? "—" : (Math.round(v * 10) / 10).toString(
 
 const RANKS = [[90, "極", "お見事！"], [70, "松", "すばらしい！"], [50, "竹", "よくできました"], [0, "梅", "もう一度挑戦！"]];
 
-function showResult(r) {
-  resultShownFor = S.result;
+function showResult(r, key) {
+  showResult.count = (showResult.count || 0) + 1;   // 調べる用: 開いた回数
+  resultShownFor = key;
   const [, rank, comment] = RANKS.find(([p]) => r.points >= p);
   const stamp = $("r-rank");
   stamp.textContent = rank;
@@ -711,7 +714,7 @@ function drawScore() {
     ctx.globalAlpha = fx.enabled ? Math.min(1, 1.6 - frac) : 1;
     ctx.font = `700 ${Math.min(h * 0.62, 130)}px ${FONT_FU}`;
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    glowText(ctx, ["一", "二", "三", "四", "五"][Math.ceil(-t) - 1] || String(Math.ceil(-t)), 0, 0, "#ffe6a6", COL.shu, 30);
+    glowText(ctx, ["壱", "弐", "参", "肆", "伍"][Math.ceil(-t) - 1] || String(Math.ceil(-t)), 0, 0, "#ffe6a6", COL.shu, 30);
     ctx.restore();
   } else if (S.state === "ready") {
     ctx.fillStyle = "rgba(8,5,16,0.55)";
@@ -924,8 +927,9 @@ function drawMeter() {
   ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
   ctx.fillStyle = COL.muted; ctx.font = `13px ${FONT}`;
   // 持ち替えの間に、前の合竹・前の大きさを保って鳴らしているか
-  const volHeld = sw && S.sho_volume > inp.volume + 0.005;
-  const held = sw && S.sounding && S.sounding !== sel;
+  const sustaining = inp.switch && S.settings.switch_mode === "sustain";   // スイッチで音を伸ばしている
+  const volHeld = (sw || sustaining) && S.sho_volume > inp.volume + 0.005;
+  const held = (sw || sustaining) && S.sounding && S.sounding !== sel;
   ctx.fillText(held ? `いまの${unit()}(鳴っているのは「${S.sounding}」)`
     : volHeld ? `いまの${unit()}(手を離しても鳴り続けます)` : `いまの${unit()}`, 16, h - 104);
   ctx.font = `bold 58px ${FONT_FU}`;
@@ -946,7 +950,8 @@ function drawMeter() {
   }
   if (inp.switch && S.settings.switch_mode !== "off") {
     ctx.font = `bold 13px ${FONT}`;
-    glowText(ctx, S.settings.switch_mode === "hold" ? `スイッチ: ${unit()}を固定中` : "スイッチ: 押下", 16, h - 128, COL.gold, COL.gold, 8);
+    const label = { sustain: "スイッチ: 音を伸ばしています", hold: `スイッチ: ${unit()}を固定中` }[S.settings.switch_mode] || "スイッチ: 押下";
+    glowText(ctx, label, 16, h - 128, COL.gold, COL.gold, 8);
   }
 
   // 右下: 次の合竹

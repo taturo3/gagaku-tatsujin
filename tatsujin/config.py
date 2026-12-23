@@ -15,6 +15,7 @@ DEFAULTS: dict = {
     # 1行に並ぶ数値の意味(左から順)。"a=10,p=200" のような名前つきの行にも対応する(下の aliases)
     "fields": ["angle", "grip", "switch", "left", "right"],
     "aliases": {"a": "angle", "ang": "angle", "roll": "angle", "p": "grip", "g": "grip", "s": "switch", "sw": "switch",
+                "hand_sw": "switch", "button": "switch", "btn": "switch",
                 "l": "left", "f2": "left", "r": "right", "f3": "right", "c": "cal", "t": "thr"},
     # 名前つき・JSON の行の "force" は、握る力を 0〜force_max で表す(笙などのデバイスは 0〜100)。
     # "grip" は grip_min〜grip_max の生の値(下)
@@ -31,8 +32,10 @@ DEFAULTS: dict = {
     "angle_average": 5,        # 平均をとる値の個数
     "hysteresis": 0.15,        # 隣の合竹へ移るのに、境目を帯の幅のこの割合だけ越える必要がある
     "hold": 0.03,              # 合竹を替えてから次に替えられるまでの最短秒数(細かいゆれで行き来しないように。長いと手に遅れる)
-    "switch_mode": "hold",     # hold: スイッチを押している間は合竹を固定(離すと今の傾きの合竹へ)
-                               # commit: スイッチを押した瞬間だけ合竹を替える / off: スイッチを使わない
+    "switch_mode": "sustain",  # sustain: スイッチを押している間は、鳴っている音(合竹と大きさ)をそのまま伸ばす
+                               #          (傾けても握りを離しても変わらない。離すと今の傾き・握りの音へ)
+                               # hold: 押している間は合竹を固定(音の大きさは握りどおり)
+                               # commit: 押した瞬間だけ合竹を替える / off: スイッチを使わない
     "switch_invert": False,    # 押していないときに 1 が来るスイッチなら true
 
     # ---- 握る力 → 笙の音量
@@ -51,6 +54,7 @@ DEFAULTS: dict = {
     # ---- 判定・採点
     "great_window": 0.07,      # 秒。これ以内なら「優」
     "good_window": 0.15,       # 秒。これ以内なら「良」
+    "switch_gap_enabled": True,  # 持ち替えの間(下)を使う。スイッチで音を伸ばして持ち替えるなら false にしてよい
     "switch_gap": 0.5,         # 秒。合竹が替わる前のこれだけの秒数を「持ち替えの間」にする(楽譜では空白)。
                                # その間は手を回しても離しても、直前に鳴らしていた合竹が同じ大きさで鳴り続ける。0 で使わない
     "grace": 0.3,              # 合竹の替わり目から、これだけの秒数は一致を数えない(持ち替えの猶予)

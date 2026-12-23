@@ -321,3 +321,34 @@ def test_foot_input_from_the_screen_plays_kakko(game):
     assert game.note_grade.get(0) == "優"
     with pytest.raises(ValueError):
         game.foot_input("middle", True)
+
+
+def test_switch_sustains_the_sounding_chord_and_volume(game):
+    """スイッチ(sustain)を押している間は、傾けても握りを離しても、鳴っている音をそのまま伸ばす。離すと戻る。"""
+    assert game.cfg["switch_mode"] == "sustain"
+    game.start()
+    tilt(game, OTSU)
+    step(game, 1.0)
+    vol = game.engine.sho_volume
+    assert game.engine.chord == "乙" and vol > 0.9
+    game.proc.feed({"switch": 1})                        # 押す
+    step(game, 1.1)
+    for a in (110.0, 130.0, GYO):                        # 押したまま行へ回して、握りを離す
+        game.proc.feed({"angle": a, "grip": 0}); game.proc.feed({"angle": a, "grip": 0})
+        game.proc.feed({"angle": a}); game.proc.feed({"angle": a}); game.proc.feed({"angle": a})
+        step(game, 1.2)
+    assert game.proc.chord == "行"                      # 選んでいるのは傾きどおり
+    assert game.engine.chord == "乙"                    # 鳴っているのは押したときの音
+    assert game.engine.sho_volume == pytest.approx(vol)  # 大きさもそのまま
+    assert game.matching is True                         # 鳴っている乙は譜面(0〜4 秒は乙)どおりなので一致
+    game.proc.feed({"switch": 0})                        # 離す
+    step(game, 1.3)
+    assert game.engine.chord == "行" and game.engine.sho_volume == 0   # 今の傾き・握り(離している)の音へ
+
+
+def test_switch_gap_can_be_turned_off(game):
+    game.update_settings({"switch_gap": 0.5})
+    assert game.switch_at(3.7) is not None
+    game.update_settings({"switch_gap_enabled": False})
+    assert game.switch_at(3.7) is None and game.chart_json()["melody"][0]["cut"] == 4.0
+    assert game.snapshot()["settings"]["switch_gap_enabled"] is False

@@ -91,12 +91,14 @@
       <legend>傾き・スイッチ</legend>
       <label>スイッチの使い方
         <select name="switch_mode">
+          <option value="sustain">押している間は、鳴っている音をそのまま伸ばす</option>
           <option value="hold">押している間は合竹を固定する</option>
           <option value="commit">押した瞬間だけ合竹を替える</option>
           <option value="off">使わない(傾きだけで替える)</option>
         </select>
       </label>
       <label class="check cabinet-only"><input type="checkbox" name="angle_invert"> 傾きの向きを逆にする</label>
+      <label class="check"><input type="checkbox" name="switch_gap_enabled"> 持ち替えの間を使う(スイッチで音を伸ばすなら外してよい)</label>
       <label>持ち替えの間(秒) <input type="number" name="switch_gap" step="0.05" min="0" max="2"></label>
       <p class="note">合竹・音が替わる前のこの秒数は楽譜を空白にし、手を回しても離しても前の音が鳴り続けます。0 で使いません。</p>
     </fieldset>

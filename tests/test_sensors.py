@@ -137,9 +137,9 @@ def test_parse_json_lines_from_the_device():
     p = LineParser(DEFAULTS["fields"], DEFAULTS["aliases"])
     assert p.parse('{"roll":0.63,"force":97.2,"fsrRaw":3111}') == {"angle": 0.63, "force": 97.2, "fsrraw": 3111}
     assert p.parse('{"roll":-4.21,"force":0.0,"fsrRaw":0}') == {"angle": -4.21, "force": 0.0, "fsrraw": 0}
-    # 読み始めで行の頭が欠けても、残りは読める
-    assert p.parse('"roll":0.63,"force":97.2,"fsrRaw":3111}') == {"angle": 0.63, "force": 97.2, "fsrraw": 3111}
-    assert p.parse('97.2,"fsrRaw":3111}') == {"fsrraw": 3111}
+    # 読み始めなどで行が欠けたら、その 1 行は使わない(50 回/秒届くので、捨てても困らない。取り違えるほうが困る)
+    assert p.parse('"roll":0.63,"force":97.2,"fsrRaw":3111}') is None
+    assert p.parse('97.2,"fsrRaw":3111}') is None
 
 
 def test_device_roll_selects_chords_and_force_is_volume():
@@ -161,3 +161,27 @@ def test_device_roll_selects_chords_and_force_is_volume():
         proc.feed(p.parse('{"roll":80.0,"force":50.0,"fsrRaw":1600}'), now=t); t += 0.05
     assert proc.chord == "比"
     assert 0.4 < proc.volume < 0.7
+
+
+def test_truncated_serial_lines_are_not_misread():
+    """シリアルで欠けた行の切れ端を、角度・足・スイッチと取り違えない(針が端へ飛ぶ・勝手に打つ原因になる)。"""
+    p = LineParser(DEFAULTS["fields"], DEFAULTS["aliases"])
+    assert p.parse('80}') is None                                    # fsrRaw の数字の切れ端を角度にしない
+    assert p.parse('97.2,"fsrRaw":3111}') is None                    # { がない JSON の切れ端は使わない
+    assert p.parse('{"roll":-4') is None                             # 終わりが欠けた行(-45.3 が -4 になる)は使わない
+    assert p.parse('l":0.63,"force":97.2,"fsrRaw":3111}') is None    # roll の切れ端 l を左足にしない
+    # 完全な行・名前つき・並び順の行は、これまでどおり読む
+    assert p.parse('{"roll":-45.3,"force":90.0,"fsrRaw":2880}') == {"angle": -45.3, "force": 90.0, "fsrraw": 2880}
+    assert p.parse("a=10.5 p:200 s=1") == {"angle": 10.5, "grip": 200, "switch": 1}
+    assert p.parse("93.5,1820,0,0,2400")["right"] == 2400
+
+
+def test_device_switch_as_fourth_value():
+    p = LineParser(DEFAULTS["fields"], DEFAULTS["aliases"])
+    for key in ("hand_sw", "sw", "switch", "s", "button", "btn"):
+        assert p.parse('{"roll":1.0,"force":50.0,"fsrRaw":1600,"%s":1}' % key)["switch"] == 1
+    proc = InputProcessor(cfg(angle_mode="absolute", hold=0.0))
+    proc.feed(p.parse('{"roll":81.0,"force":90.0,"fsrRaw":2900,"hand_sw":1}'))
+    assert proc.switch is True
+    proc.feed(p.parse('{"roll":81.0,"force":90.0,"fsrRaw":2900,"hand_sw":0}'))
+    assert proc.switch is False

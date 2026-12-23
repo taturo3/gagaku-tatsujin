@@ -359,3 +359,5 @@ body.fx-off .lane { animation: none !important; }
 .meter-panel::before, .meter-panel::after { display: none; }   /* 楽譜の枠とぶつかるので、メーターの上には立てない */
 /* メーター: 枠は canvas に描く高欄そのもの。CSS の枠・影・金具・敷物はなし(敷物も canvas が柵の内側にだけ敷く) */
 .meter-panel { background: transparent; border: none; border-radius: 0; box-shadow: none; }
+/* hidden を付けたら必ず隠す(display: flex などの指定に負けて、筐体の画面でシミュレーションの説明がメーターに重なっていた) */
+.sim-help[hidden] { display: none !important; }

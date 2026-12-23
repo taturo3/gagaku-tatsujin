@@ -101,7 +101,7 @@ class Game:
         self._starts = [s.start for s in ch.melody]
         # 持ち替えの間: 合竹が替わる前の switch_gap 秒(前の合竹の長さの半分まで)。楽譜ではその合竹を
         # そこで打ち切って(cut)空白にし、その間は照合せず、直前に鳴らしていた合竹を鳴らし続ける
-        gap = max(0.0, float(self.cfg["switch_gap"]))
+        gap = max(0.0, float(self.cfg["switch_gap"])) if self.cfg["switch_gap_enabled"] else 0.0
         self._cuts = [s.end for s in ch.melody]
         self._switches = []
         for i in range(1, len(ch.melody)):
@@ -217,6 +217,9 @@ class Game:
         self.engine.sho_volume = vol
 
     def _holding(self) -> bool:
+        """いま鳴っている音を保つか: スイッチで音を伸ばしている間と、持ち替えの間。"""
+        if self.cfg["switch_mode"] == "sustain" and self.proc.switch:
+            return True
         return (self.mode == "game" and self.chart is not None and self._clock_ready()
                 and self.switch_at(self.engine.time) is not None)
 
@@ -279,7 +282,7 @@ class Game:
             if last is not None and t > 0:
                 dt = min(max(t - last, 0.0), 0.1)
                 tg = self.target_at(t)
-                self.matching = bool(tg and self.proc.chord == tg.chord and self.proc.volume > 0)
+                self.matching = bool(tg and self._sounding == tg.chord and self.sho_volume > 0)
                 if tg is not None and t >= tg.start + float(self.cfg["grace"]):
                     self.judged_time += dt
                     if self.matching:
@@ -364,7 +367,7 @@ class Game:
                 self.proc.set_choices(self.choices())
             elif {"hysteresis", "hold"} & set(changes):
                 self.proc.reset_mapper()
-            if "switch_gap" in changes and self.chart is not None:
+            if {"switch_gap", "switch_gap_enabled"} & set(changes) and self.chart is not None:
                 self._index_chart()
         if save:
             config_mod.save(self.cfg)
@@ -417,7 +420,7 @@ class Game:
                 "settings": {k: self.cfg[k] for k in (
                     "switch_mode", "angle_invert", "angle_mode", "grip_min", "grip_max", "grip_deadzone",
                     "foot_min", "foot_max", "foot_threshold", "background_volume", "melody_level",
-                    "player_gain", "input_latency_ms", "chords", "switch_gap")},
+                    "player_gain", "input_latency_ms", "chords", "switch_gap", "switch_gap_enabled")},
                 "peak": round(self.engine.peak, 3),
             }
 

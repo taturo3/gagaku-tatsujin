@@ -24,8 +24,10 @@ from gagaku.live import ChordMapper
 
 _NUM = r"[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?"
 _NUM_RE = re.compile(_NUM)
-# a=10 / a:10 / "a":10(JSON)。シリアルの読み始めで行の頭が欠けても、残りの値は読める
-_NAMED_RE = re.compile(rf"\"?([A-Za-z_][A-Za-z_0-9]*)\"?\s*[:=]\s*({_NUM})")
+# a=10 / a:10 / "a":10(JSON)。名前は、"…" で囲まれているか、前が区切りのものだけ
+# (行の頭が欠けた `l":0.6` のような、名前の切れ端は読まない)
+_NAMED_RE = re.compile(rf"(?:\"([A-Za-z_][A-Za-z_0-9]*)\"|(?<![\w\"])([A-Za-z_][A-Za-z_0-9]*))\s*[:=]\s*({_NUM})")
+_TEXT_RE = re.compile(r"[A-Za-z\"{}]")
 
 
 class LineParser:
@@ -36,13 +38,18 @@ class LineParser:
         self.aliases = {k.lower(): v for k, v in (aliases or {}).items()}
 
     def parse(self, line: str) -> dict[str, float] | None:
+        # JSON の行は、{ と } がそろった完全な行だけ使う(シリアルで欠けた行の値を取り違えない)
+        if ("{" in line or "}" in line) and not ("{" in line and "}" in line):
+            return None
         named = _NAMED_RE.findall(line)
         if named:
             out = {}
-            for k, v in named:
-                k = k.lower()
+            for k1, k2, v in named:
+                k = (k1 or k2).lower()
                 out[self.aliases.get(k, k)] = float(v)
             return out or None
+        if _TEXT_RE.search(line):   # 名前つきの行の切れ端。数字だけを並び順で読むと、別の値を角度などと取り違える
+            return None
         nums = _NUM_RE.findall(line)
         if not nums:
             return None
@@ -182,7 +189,9 @@ class InputProcessor:
         """スイッチの決まりに従って、選んでいる合竹を決める。替わったら新しい合竹、替わらなければ False。"""
         mode = self.cfg["switch_mode"]
         new = self.chord
-        if mode == "hold":
+        if mode == "sustain":   # 選ぶ合竹は傾きどおり(音を伸ばすのは game.py が鳴らすときにする)
+            new = self.pointed
+        elif mode == "hold":
             if not self.switch:
                 new = self.pointed
         elif mode == "commit":
@@ -284,10 +293,16 @@ class SerialLink:
                 with serial.Serial(port, self.baud, timeout=0.2) as ser:
                     self._ser, self.connected = ser, True
                     self.status = f"{port} 接続中"
+                    pending = b""   # 改行がまだ来ていない行の頭(readline は待ちきれないと途中で返すので、つなげる)
                     while self._running:
                         raw = ser.readline()
-                        if raw:
-                            self.on_line(raw.decode("utf-8", errors="ignore").strip())
+                        if not raw:
+                            continue
+                        if not raw.endswith(b"\n"):
+                            pending = (pending + raw)[-4096:]
+                            continue
+                        line, pending = pending + raw, b""
+                        self.on_line(line.decode("utf-8", errors="ignore").strip())
             except Exception as e:  # 抜けた・開けないなど
                 self.status = f"{port} に接続できません(1秒ごとにつなぎ直します): {e}"
             finally:

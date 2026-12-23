@@ -12,9 +12,9 @@ const STORE_KEY = "gagaku-tatsujin-settings";
 const DEFAULTS = {
   instrument: "sho", song: "etenraku_hyojo.gaku",
   chords: ["乞", "一", "工", "凢", "乙", "下", "十", "美", "行", "比"],
-  hysteresis: 0.15, hold: 0.03, switch_mode: "hold",
+  hysteresis: 0.15, hold: 0.03, switch_mode: "sustain",
   grip_deadzone: 0.06, grip_curve: 0.7,
-  great_window: 0.07, good_window: 0.15, grace: 0.3, switch_gap: 0.5, count_in: 3.0,
+  great_window: 0.07, good_window: 0.15, grace: 0.3, switch_gap_enabled: true, switch_gap: 0.5, count_in: 3.0,
   input_latency_ms: 0, background_volume: 1.0, melody_level: 0.75,
 };
 
@@ -86,7 +86,8 @@ class LocalInput {
     }
     // スイッチの決まりに従って、選んでいる合竹を決める
     let nw = this.chord;
-    if (c.switch_mode === "hold") { if (!this.switch) nw = this.pointed; }
+    if (c.switch_mode === "sustain") nw = this.pointed;   // 音を伸ばすのは鳴らすとき(holding)
+    else if (c.switch_mode === "hold") { if (!this.switch) nw = this.pointed; }
     else if (c.switch_mode === "commit") { if (this.commit || this.chord == null) { nw = this.pointed; this.commit = false; } }
     else nw = this.pointed;
     if (nw !== this.chord) { this.chord = nw; this.g.syncMelody(); }
@@ -284,7 +285,7 @@ export class LocalGame {
     const m = ch.melody;
     this.starts = m.map((s) => s.start);
     // 持ち替えの間: 合竹が替わる前の switch_gap 秒(前の合竹の長さの半分まで)。楽譜ではそこで打ち切って空白にする
-    const gap = Math.max(0, +this.cfg.switch_gap);
+    const gap = this.cfg.switch_gap_enabled ? Math.max(0, +this.cfg.switch_gap) : 0;
     this.cuts = m.map((s) => s.end);
     this.switches = [];
     for (let i = 1; i < m.length; i++) {
@@ -411,7 +412,8 @@ export class LocalGame {
   }
 
   // ------------------------------------------------------------ 吹く楽器を鳴らす(持ち替えの間は前の音を保つ)
-  holding() {
+  holding() {   // いま鳴っている音を保つか: スイッチで音を伸ばしている間と、持ち替えの間
+    if (this.cfg.switch_mode === "sustain" && this.input.switch) return true;
     return this.mode === "game" && this.playing() && this.chart != null && this.switchAt(this.time()) != null;
   }
 
@@ -449,7 +451,7 @@ export class LocalGame {
     if (last != null && t > 0) {
       const dt = Math.min(Math.max(t - last, 0), 0.1);
       const tg = this.targetAt(t);
-      this.matching = !!(tg && this.input.chord === tg.chord && this.input.volume > 0);
+      this.matching = !!(tg && this.sounding === tg.chord && this.shoVolume > 0);   // 実際に鳴っている音で数える
       if (tg && t >= tg.start + this.cfg.grace) {
         this.judgedTime += dt;
         if (this.matching) this.matchTime += dt;
@@ -502,7 +504,7 @@ export class LocalGame {
       const d = DEFAULTS[k];
       this.cfg[k] = typeof d === "number" ? Number(changes[k]) : typeof d === "boolean" ? !!changes[k] : changes[k];
     }
-    if ("switch_gap" in changes && this.chart) this.indexChart();
+    if (("switch_gap" in changes || "switch_gap_enabled" in changes) && this.chart) this.indexChart();
     if (("hysteresis" in changes || "hold" in changes) && this.chart) this.input.reset();
     if ("background_volume" in changes && this.bgGain) this.bgGain.gain.value = this.cfg.background_volume;
     if (save) {
